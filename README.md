@@ -483,9 +483,10 @@ n'y a jamais deux versions du site en mémoire.
 | `quantites.ts` | mise à l'échelle des quantités d'une recette |
 | `rappels.ts` | rappels anti-sédentarité : plages horaires, créneaux, messages, réglage persisté |
 | `suivi.ts` | pesées dans le temps : tendance, courbe, comparaison au plan |
+| `donnees.ts` | modifier ce qui est enregistré sans en perdre : relire avant d'écrire, restaurer en bloc, dire ce qui a échoué |
 | `sauvegarde.ts` | export et import des données locales, en JSON |
 | `state.ts` | état du formulaire de saisie et validation |
-| `storage.ts` | profil, pesées, notions lues et dernière ouverture, versionnés (`vitae.v1.profile`, `vitae.v1.suivi`, `vitae.v1.lu`, `vitae.v1.ouverture`), support **injecté** |
+| `storage.ts` | profil, pesées, notions lues et dernière ouverture, versionnés (`vitae.v1.profile`, `vitae.v1.suivi`, `vitae.v1.lu`, `vitae.v1.ouverture`), support **injecté**. Un historique illisible est copié sous `vitae.v1.suivi.secours` avant d'être remplacé, et sort avec la sauvegarde |
 | `format.ts` | formats français (espace insécable, virgule décimale, `−` U+2212) |
 | `date.ts` | âge calculé depuis la date de naissance, fraîcheur du poids (7 jours) |
 | `tokens.ts` | palette claire et sombre, échelle typographique, rayons |
@@ -495,7 +496,7 @@ n'y a jamais deux versions du site en mémoire.
 | `cours.ts` | les seize notions à plat : rang, adresse, chapitre, et quel encart chaque écran montre |
 | `legal.ts` | politique de confidentialité |
 
-Rien ici n'importe React, ni `react-native`, ni `node:fs`. C'est ce qui permet aux 219 tests de
+Rien ici n'importe React, ni `react-native`, ni `node:fs`. C'est ce qui permet aux tests de
 tourner sous `bun test` sans environnement de rendu.
 
 Trois choix méritent d'être connus avant de toucher au code :
@@ -943,7 +944,7 @@ bun run generate        # jetons, icônes, recettes, sitemap, manifeste — avan
 bun run build:web       # export statique du site → apps/app/dist, service worker compris
 bun run prebuild        # projets natifs ios/ et android/
 
-bun test packages/core  # 219 tests du métier
+bun run test            # le métier, le contenu et l'adaptateur de stockage du site
 bun run typecheck
 bun run check           # Biome : format, règles, imports
 bun run check:fix

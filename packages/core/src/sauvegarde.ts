@@ -19,7 +19,16 @@
  * désigne un appareil. Il est fait pour être rangé dans un dossier, pas pour être reconnu.
  */
 
-import { lirePesees, parseLu, parseProfile, type StoredProfile } from './storage';
+import {
+  lirePesees,
+  lireSecours,
+  loadLu,
+  loadProfile,
+  loadSuivi,
+  parseLu,
+  parseProfile,
+  type StoredProfile,
+} from './storage';
 import type { Pesee } from './suivi';
 
 const SAUVEGARDE_VERSION = 1;
@@ -53,6 +62,7 @@ export function construireSauvegarde(
   pesees: Pesee[],
   exporteLe: string,
   lu: string[] = [],
+  secours: string[] = [],
 ): string {
   return `${JSON.stringify(
     {
@@ -62,11 +72,27 @@ export function construireSauvegarde(
       profil,
       pesees,
       lu,
+      // Seulement s'il y en a : le cas ordinaire n'a pas à porter un champ qui inquiète.
+      ...(secours.length ? { secours } : {}),
     },
     null,
     2,
   )}\n`;
 }
+
+/**
+ * La sauvegarde de ce qui est enregistré, sans passer par l'état de l'application.
+ *
+ * C'est ce dont l'écran d'erreur a besoin : il s'affiche quand les fournisseurs sont tombés, et
+ * c'est justement le moment où quelqu'un veut mettre ses pesées à l'abri.
+ */
+export function sauvegarderLeStockage(exporteLe: string): string {
+  return construireSauvegarde(loadProfile(), loadSuivi(), exporteLe, loadLu(), lireSecours());
+}
+
+/** Dit quand la restauration n'a pas pu s'écrire — et que rien n'a été touché. */
+export const RESTAURATION_ECHOUEE =
+  'La restauration n’a pas pu être enregistrée : le stockage est plein ou bloqué. Vos données d’avant sont intactes ; gardez bien votre copie.';
 
 /** Ce qu'une lecture peut renvoyer, pour que l'écran sache quoi dire. */
 export type Lecture =

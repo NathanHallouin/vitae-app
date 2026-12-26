@@ -31,7 +31,7 @@ bun run generate     # jetons, icônes, recettes, sitemap, manifeste — indispe
 bun run dev:web      # navigateur, rechargement à chaud
 bun run dev          # Expo, choix de la plateforme au lancement
 
-bun test packages    # le métier et le contenu
+bun run test         # le métier, le contenu et l'adaptateur de stockage du site
 bun run typecheck
 bun run check        # Biome : format, règles, imports
 bun run check:fix

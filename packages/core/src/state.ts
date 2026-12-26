@@ -14,6 +14,7 @@ export type Mode = 'wizard' | 'form';
 /** Poids restauré mais périmé : conservé pour information, le champ est vidé. */
 export interface StaleWeight {
   previous: string;
+  /** date de saisie de ce poids (`datePoids`), et non dernière modification du profil */
   updatedAt: string;
 }
 

@@ -1,9 +1,11 @@
+import { PROFIL_NON_ENREGISTRE } from '@vitae/core/constants';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import ProfileBar from '@/components/layout/ProfileBar';
 import EncartCours from '@/components/screens/EncartCours';
 import Apparition from '@/components/ui/Apparition';
 import Page from '@/components/ui/Page';
+import { useProfile } from '@/state/ProfileProvider';
 
 /**
  * Le cadre commun des écrans de résultats : rappel du profil, contenu, avertissement.
@@ -24,6 +26,8 @@ import Page from '@/components/ui/Page';
  * plus dire la même chose sur les quatre, et rien ne le signalerait.
  */
 export default function ResultScreen({ children }: { children: ReactNode }) {
+  const { nonEnregistre } = useProfile();
+
   return (
     <Page
       // Le clavier se referme dès qu'on touche ailleurs : sans cela, il masque la moitié des
@@ -31,6 +35,16 @@ export default function ResultScreen({ children }: { children: ReactNode }) {
       keyboardShouldPersistTaps="handled"
     >
       <ProfileBar />
+      {nonEnregistre ? (
+        <View
+          accessibilityLiveRegion="polite"
+          className="mb-6 rounded-control bg-warn-bg px-[14px] py-3"
+        >
+          <Text className="font-sans text-small leading-[20px] text-warn-ink">
+            {PROFIL_NON_ENREGISTRE}
+          </Text>
+        </View>
+      ) : null}
       <Apparition>{children}</Apparition>
       <EncartCours />
       <View className="mt-8">

@@ -1,5 +1,11 @@
 import { todayISO } from '@vitae/core/date';
-import { construireSauvegarde, lireSauvegarde, nomDeFichier } from '@vitae/core/sauvegarde';
+import {
+  construireSauvegarde,
+  lireSauvegarde,
+  nomDeFichier,
+  RESTAURATION_ECHOUEE,
+} from '@vitae/core/sauvegarde';
+import { lireSecours } from '@vitae/core/storage';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Overline from '@/components/ui/Overline';
@@ -37,7 +43,8 @@ export default function DonneesCard() {
 
   const enregistrer = async () => {
     const aujourdhui = todayISO();
-    const contenu = construireSauvegarde(profile, suivi.historique, aujourdhui, lu);
+    // Les copies de secours partent avec le reste : c'est leur seule porte de sortie.
+    const contenu = construireSauvegarde(profile, suivi.historique, aujourdhui, lu, lireSecours());
     try {
       const fait = await exporter(contenu, nomDeFichier(aujourdhui));
       setMessage(fait ? { texte: 'Vos données sont sorties.', ok: true } : null);
@@ -53,7 +60,11 @@ export default function DonneesCard() {
       setMessage({ texte: lecture.message, ok: false });
       return;
     }
-    restaurer(lecture.sauvegarde);
+    if (!restaurer(lecture.sauvegarde)) {
+      // Le texte collé reste dans son champ : c'est peut-être la seule copie.
+      setMessage({ texte: RESTAURATION_ECHOUEE, ok: false });
+      return;
+    }
     setColle('');
     setMessage({ texte: lecture.message.replace('Prêt à restaurer', 'Restauré'), ok: true });
   };

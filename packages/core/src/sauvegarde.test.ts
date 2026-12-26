@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { construireSauvegarde, lireSauvegarde, nomDeFichier } from './sauvegarde';
-import type { StoredProfile } from './storage';
+import {
+  construireSauvegarde,
+  lireSauvegarde,
+  nomDeFichier,
+  sauvegarderLeStockage,
+} from './sauvegarde';
+import { type StoredProfile, setProfileStore } from './storage';
 import type { Pesee } from './suivi';
 
 const PROFIL: StoredProfile = {
@@ -150,6 +155,33 @@ describe('lireSauvegarde', () => {
     const lu = lireSauvegarde(JSON.stringify({ v: 1, profil: null, pesees: [] }));
     expect(lu.ok).toBe(false);
     expect(lu.message).toContain('ni profil ni pesée');
+  });
+});
+
+describe('les copies de secours', () => {
+  test('sortent avec le fichier, sans gêner sa relecture', () => {
+    const texte = construireSauvegarde(PROFIL, PESEES, '2026-08-15', [], ['{"v":2}']);
+    expect(JSON.parse(texte).secours).toEqual(['{"v":2}']);
+    expect(lireSauvegarde(texte).ok).toBe(true);
+  });
+});
+
+describe('sauvegarderLeStockage', () => {
+  test('rassemble tout ce qui est enregistré, sans passer par un écran', () => {
+    const data = new Map([
+      ['vitae.v1.profile', JSON.stringify(PROFIL)],
+      ['vitae.v1.suivi', JSON.stringify({ v: 1, pesees: PESEES })],
+      ['vitae.v1.lu', '["les-seances"]'],
+    ]);
+    setProfileStore({
+      getItem: (k) => data.get(k) ?? null,
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    const relu = lireSauvegarde(sauvegarderLeStockage('2026-08-15'));
+    expect(relu.ok).toBe(true);
+    if (!relu.ok) return;
+    expect(relu.sauvegarde).toEqual({ profil: PROFIL, pesees: PESEES, lu: ['les-seances'] });
   });
 });
 

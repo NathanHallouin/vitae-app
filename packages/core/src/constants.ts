@@ -448,3 +448,18 @@ export const ETAT_VIDE = {
 export function goalByKey(key: GoalKey): Goal {
   return GOALS.find((g) => g.key === key) ?? GOALS[3];
 }
+
+/** Au-dessus des résultats, quand le stockage a refusé le profil. */
+export const PROFIL_NON_ENREGISTRE =
+  'Votre profil n’a pas pu être enregistré : le stockage est plein, ou votre navigateur le bloque. Ces chiffres sont justes, mais ils disparaîtront quand vous fermerez l’application.';
+
+/** L'écran de secours, quand un écran n'a pas pu s'afficher. */
+export const ECRAN_ERREUR = {
+  titre: 'Cet écran n’a pas pu s’afficher',
+  texte:
+    'L’erreur vient de l’application, pas de vous. Vos données sont toujours sur cet appareil : réessayez, et si le problème revient, mettez-en une copie à l’abri.',
+  reessayer: 'Réessayer',
+  exporter: 'Exporter mes données',
+  exporte: 'Vos données sont sorties.',
+  exportEchoue: 'L’export n’a pas abouti.',
+} as const;

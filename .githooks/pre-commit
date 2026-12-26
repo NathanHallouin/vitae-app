@@ -73,6 +73,6 @@ bun run check
 echo "→ Types"
 bun run typecheck
 echo "→ Tests"
-bun test packages
+bun run test
 
 echo "✓ Vérifié"

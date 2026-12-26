@@ -1134,6 +1134,26 @@ bug invisible**. Le code marchait, les tests passaient, le site se comportait co
 l'écart entre ce que le commentaire affirmait et ce que le fichier exportait le trahissait — et cet
 écart n'était lisible qu'en comparant deux fichiers que personne n'ouvre ensemble.
 
+### 26 décembre 2026 — quatorzième passe, les données de l'utilisateur
+
+**`X1` était marqué résolu et ne l'était pas sur le site.** Les fonctions d'écriture rendaient bien un
+booléen, et `storage.test.ts` le vérifiait — avec un faux support qui lève. Le vrai, `store.web.ts`,
+avalait l'exception : `saveSuivi` rendait toujours vrai, et l'avertissement de `SuiviCard` n'a jamais
+pu s'afficher dans un navigateur.
+
+| # | Défaut | Correction |
+|---|---|---|
+| `X1` 🔴 | Une écriture refusée passait pour réussie sur le site ; cookies bloqués, le site ne s'ouvrait pas | L'adaptateur lève, `store.web.test.ts` éprouve la pièce réelle, et un profil refusé reste affiché avec un avertissement |
+| `Dn1` 🔴 | Deux onglets s'écrasaient leurs pesées | `donnees.ts` relit avant d'écrire ; l'événement `storage` met l'autre onglet à jour |
+| `Dn2` 🔴 | Un historique illisible était remplacé par la pesée suivante | Copié d'abord sous `vitae.v1.suivi.secours`, qui sort avec la sauvegarde |
+| `Dn3` 🟠 | Changer d'objectif ou de filtre rajeunissait le poids | `poidsLe`, facultatif : aucun profil existant à migrer |
+| `Dn4` 🟠 | « Restauré » s'affichait même en cas d'échec | Tout ou rien, et l'échec se dit |
+| `Er1` 🟠 | Une erreur de rendu laissait une page blanche | `EcranErreur` : réessayer, exporter |
+
+**Ce que la passe apprend :** un faux support ne vérifie que l'idée qu'on se fait du vrai. Neuf
+parcours ont été joués dans un navigateur, avant et après ; huit échouaient avant. Ils ne sont pas
+dans le dépôt, et le natif n'a été vérifié qu'à la compilation.
+
 ### Ce qui reste ouvert, par ordre de coût
 
 **Cette phrase a été écrite deux fois — « la liste des constats corrigeables est épuisée » — et

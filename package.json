@@ -16,7 +16,7 @@
     "generate": "bun run tokens && bun run icons && bun run fonts && bun run photos && bun run content && bun run og && bun run seo",
     "build:web": "bun run generate && bun run --cwd apps/app export:web && bun run sw",
     "prebuild": "bun run generate && bun run --cwd apps/app prebuild",
-    "test": "bun test packages",
+    "test": "bun test packages apps/app/src",
     "audit": "bun audit",
     "check": "biome check",
     "check:fix": "biome check --write",

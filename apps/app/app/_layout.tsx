@@ -27,6 +27,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { enableFreeze } from 'react-native-screens';
 import AppHeader from '@/components/layout/AppHeader';
 import BarreSections from '@/components/layout/BarreSections';
+import EcranErreur from '@/components/screens/EcranErreur';
 import { usePolices } from '@/lib/polices';
 import { relacher, retenir } from '@/lib/splash';
 import ProfileProvider from '@/state/ProfileProvider';
@@ -37,6 +38,14 @@ import '../global.css';
 import PleinEcran from '@/components/layout/PleinEcran';
 
 enableFreeze(true);
+
+/**
+ * Ce qu'Expo Router affiche quand un écran lève pendant son rendu, à la place d'une page blanche.
+ *
+ * Exporté d'ici et non de chaque route : il couvre aussi les fournisseurs et la navigation. C'est
+ * pourquoi `EcranErreur` n'emploie aucun contexte — il s'affiche quand ils viennent de tomber.
+ */
+export { EcranErreur as ErrorBoundary };
 
 // Le splash reste tant que les polices ne sont pas prêtes ; l'appel doit précéder le premier rendu.
 // Sur le web, `splash.web.ts` ne fait rien — la distinction passe par le fichier que Metro choisit,

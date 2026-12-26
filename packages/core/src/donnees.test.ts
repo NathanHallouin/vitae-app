@@ -1,0 +1,285 @@
+/**
+ * Ce que ce fichier protège : les données déjà enregistrées, au moment où l'on en écrit d'autres.
+ *
+ * Chaque cas ci-dessous a existé. Aucun ne levait d'erreur, et tous se terminaient de la même
+ * façon : des pesées ou un avertissement disparus, sans que rien à l'écran ne le dise.
+ *
+ * `bun test`
+ */
+
+import { beforeEach, describe, expect, test } from 'bun:test';
+import { isWeightStale } from './date';
+import {
+  effacerDonnees,
+  enregistrerPesee,
+  enregistrerProfil,
+  modifierProfil,
+  restaurerDonnees,
+  supprimerPesee,
+} from './donnees';
+import {
+  datePoids,
+  lireSecours,
+  loadLu,
+  loadProfile,
+  loadSuivi,
+  type ProfileInput,
+  saveLu,
+  saveProfile,
+  saveSuivi,
+  setProfileStore,
+} from './storage';
+
+const CLE_SUIVI = 'vitae.v1.suivi';
+
+const PROFIL: ProfileInput = {
+  sexe: 'femme',
+  naissance: '1992-03-15',
+  taille: '168',
+  poids: '64',
+  daily: 1,
+  sessions: 2,
+  goal: 'seche',
+  excluded: [],
+};
+
+const OCTOBRE = new Date('2026-10-01T09:00:00.000Z');
+const DECEMBRE = new Date('2026-12-20T09:00:00.000Z');
+
+let contenu: Map<string, string>;
+/** Les clés dont l'écriture échoue, comme sur un quota atteint en cours de route. */
+let refusees: (key: string) => boolean;
+
+beforeEach(() => {
+  contenu = new Map();
+  refusees = () => false;
+  setProfileStore({
+    getItem: (k) => contenu.get(k) ?? null,
+    setItem: (k, v) => {
+      if (refusees(k)) throw new Error('QuotaExceededError');
+      contenu.set(k, v);
+    },
+    removeItem: (k) => {
+      contenu.delete(k);
+    },
+  });
+});
+
+describe('les pesées de deux onglets', () => {
+  test('s’ajoutent à ce qui est enregistré, et non à ce que l’onglet avait lu', () => {
+    enregistrerPesee({ date: '2026-12-01', poids: 64 });
+    // Un autre onglet écrit entre-temps, sans que celui-ci le sache.
+    saveSuivi([...loadSuivi(), { date: '2026-12-08', poids: 63.5 }]);
+
+    const { ecrit, pesees } = enregistrerPesee({ date: '2026-12-15', poids: 63 });
+
+    expect(ecrit).toBe(true);
+    expect(pesees.map((p) => p.date)).toEqual(['2026-12-01', '2026-12-08', '2026-12-15']);
+    expect(loadSuivi()).toEqual(pesees);
+  });
+
+  test('en retirer une ne retire qu’elle', () => {
+    saveSuivi([
+      { date: '2026-12-01', poids: 64 },
+      { date: '2026-12-08', poids: 63.5 },
+    ]);
+    expect(supprimerPesee('2026-12-01').pesees).toEqual([{ date: '2026-12-08', poids: 63.5 }]);
+  });
+});
+
+describe('le poids de départ', () => {
+  test('se fige à la première pesée, sans rajeunir le profil', () => {
+    saveProfile(PROFIL, OCTOBRE);
+    const { profil } = enregistrerPesee({ date: '2026-12-01', poids: 66 });
+    expect(profil?.poidsDepart).toBe(66);
+    expect(profil?.updatedAt).toBe(OCTOBRE.toISOString());
+
+    expect(enregistrerPesee({ date: '2026-12-08', poids: 65 }).profil?.poidsDepart).toBe(66);
+  });
+
+  test('ne se pose pas sur une saisie que le métier écarte', () => {
+    saveProfile(PROFIL, OCTOBRE);
+    expect(
+      enregistrerPesee({ date: '2026-12-01', poids: 900 }).profil?.poidsDepart,
+    ).toBeUndefined();
+  });
+});
+
+describe('un historique illisible', () => {
+  const FUTUR = JSON.stringify({ v: 2, pesees: [{ date: '2026-01-01', poids: 70 }] });
+
+  for (const [nom, brut] of [
+    ['d’une version inconnue', FUTUR],
+    ['tronqué', '{"v":1,"pesees":[{"date":"2026-01'],
+    ['sans liste', '{"v":1}'],
+  ] as const) {
+    test(`${nom} est mis de côté avant d’être remplacé`, () => {
+      contenu.set(CLE_SUIVI, brut);
+      expect(enregistrerPesee({ date: '2026-12-20', poids: 63 }).ecrit).toBe(true);
+      expect(loadSuivi()).toEqual([{ date: '2026-12-20', poids: 63 }]);
+      expect(lireSecours()).toEqual([brut]);
+    });
+  }
+
+  test('n’est pas remplacé si la copie ne peut pas s’écrire', () => {
+    contenu.set(CLE_SUIVI, FUTUR);
+    refusees = (k) => k !== CLE_SUIVI;
+    expect(enregistrerPesee({ date: '2026-12-20', poids: 63 }).ecrit).toBe(false);
+    expect(contenu.get(CLE_SUIVI)).toBe(FUTUR);
+  });
+
+  test('se retrouve dans les secours avant même d’avoir été remplacé', () => {
+    contenu.set(CLE_SUIVI, FUTUR);
+    expect(lireSecours()).toEqual([FUTUR]);
+  });
+
+  test('deux accidents successifs gardent chacun leur copie', () => {
+    contenu.set(CLE_SUIVI, FUTUR);
+    enregistrerPesee({ date: '2026-12-20', poids: 63 });
+    contenu.set(CLE_SUIVI, 'cassé');
+    enregistrerPesee({ date: '2026-12-21', poids: 63 });
+    expect(lireSecours()).toEqual([FUTUR, 'cassé']);
+  });
+
+  test('un historique lisible ne laisse aucune copie', () => {
+    enregistrerPesee({ date: '2026-12-20', poids: 63 });
+    enregistrerPesee({ date: '2026-12-21', poids: 63 });
+    expect(lireSecours()).toEqual([]);
+  });
+});
+
+describe('la date du poids', () => {
+  const perime = () => {
+    const profil = loadProfile();
+    return profil ? isWeightStale(datePoids(profil), DECEMBRE) : null;
+  };
+
+  test('ne bouge pas quand on change d’objectif ou de filtre', () => {
+    // Écrit sans `poidsLe`, comme tous les profils d'avant ce champ.
+    saveProfile(PROFIL, OCTOBRE);
+    modifierProfil(null, { goal: 'masse' }, DECEMBRE);
+    modifierProfil(null, { excluded: ['poisson'] }, DECEMBRE);
+
+    expect(loadProfile()?.goal).toBe('masse');
+    expect(loadProfile()?.excluded).toEqual(['poisson']);
+    // Le profil, lui, a bien été modifié : l'écran d'ouverture en dépend.
+    expect(loadProfile()?.updatedAt).toBe(DECEMBRE.toISOString());
+    expect(perime()).toBe(true);
+  });
+
+  test('repart d’aujourd’hui quand le poids change', () => {
+    saveProfile(PROFIL, OCTOBRE);
+    enregistrerProfil({ ...PROFIL, poids: '63' }, DECEMBRE);
+    expect(perime()).toBe(false);
+  });
+
+  test('repart d’aujourd’hui quand un poids périmé est ressaisi à l’identique', () => {
+    // Le formulaire vide le champ d'un poids périmé : le retrouver égal, c'est l'avoir retapé.
+    saveProfile(PROFIL, OCTOBRE);
+    enregistrerProfil(PROFIL, DECEMBRE);
+    expect(perime()).toBe(false);
+  });
+
+  test('reste celle de la pesée quand seule la taille est corrigée', () => {
+    const recent = new Date('2026-12-16T09:00:00.000Z');
+    saveProfile(PROFIL, recent);
+    const { profil } = enregistrerProfil({ ...PROFIL, taille: '169' }, DECEMBRE);
+    expect(profil.poidsLe).toBe(recent.toISOString());
+  });
+
+  test('une date illisible est écartée sans perdre le profil', () => {
+    saveProfile({ ...PROFIL, poidsLe: 'hier' }, OCTOBRE);
+    const profil = loadProfile();
+    expect(profil).not.toBeNull();
+    expect(profil?.poidsLe).toBeUndefined();
+  });
+});
+
+describe('un profil que le stockage refuse', () => {
+  test('reste utilisable pour la session, et le dit', () => {
+    refusees = () => true;
+    const premier = enregistrerProfil(PROFIL, DECEMBRE);
+    expect(premier.ecrit).toBe(false);
+    expect(premier.profil.poids).toBe('64');
+
+    // Changer d'objectif doit fonctionner ensuite, alors que rien n'est enregistré.
+    const second = modifierProfil(premier.profil, { goal: 'masse' }, DECEMBRE);
+    expect(second?.ecrit).toBe(false);
+    expect(second?.profil.goal).toBe('masse');
+    expect(second?.profil.poids).toBe('64');
+  });
+
+  test('prime sur l’ancien, resté dans le stockage', () => {
+    saveProfile({ ...PROFIL, poids: '70' }, DECEMBRE);
+    refusees = () => true;
+    const { profil } = enregistrerProfil(PROFIL, DECEMBRE);
+
+    // Repartir du stockage ferait revenir les 70 kg à l'écran au premier filtre coché.
+    expect(modifierProfil(profil, { goal: 'masse' }, DECEMBRE)?.profil.poids).toBe('64');
+
+    // Et si la place se libère, c'est bien lui qui s'enregistre.
+    refusees = () => false;
+    expect(modifierProfil(profil, { goal: 'masse' }, DECEMBRE)?.ecrit).toBe(true);
+    expect(loadProfile()?.poids).toBe('64');
+  });
+
+  test('modifier un profil qui n’existe pas n’en crée pas', () => {
+    expect(modifierProfil(null, { goal: 'masse' }, DECEMBRE)).toBeNull();
+    expect(loadProfile()).toBeNull();
+  });
+});
+
+describe('restaurer une sauvegarde', () => {
+  const sauvegarde = () => {
+    const profil = { ...PROFIL, v: 3, poids: '70', updatedAt: OCTOBRE.toISOString() };
+    return { profil, pesees: [{ date: '2026-09-01', poids: 70 }], lu: ['les-seances'] };
+  };
+
+  test('remplace tout, et garde l’âge du poids', () => {
+    expect(restaurerDonnees(sauvegarde(), DECEMBRE)).toBe(true);
+    const profil = loadProfile();
+    expect(profil?.poids).toBe('70');
+    expect(profil && isWeightStale(datePoids(profil), DECEMBRE)).toBe(true);
+    expect(loadSuivi()).toHaveLength(1);
+    expect(loadLu()).toEqual(['les-seances']);
+  });
+
+  for (const cle of ['vitae.v1.profile', CLE_SUIVI, 'vitae.v1.lu']) {
+    test(`un refus sur ${cle} se signale et laisse les données d’avant intactes`, () => {
+      saveProfile(PROFIL, DECEMBRE);
+      saveSuivi([{ date: '2026-12-01', poids: 64 }]);
+      saveLu(['pourquoi-une-fourchette']);
+      const avant = new Map(contenu);
+      // Seul le contenu restauré est refusé : remettre l'ancien, plus petit, doit passer.
+      let refus = 1;
+      refusees = (k) => k === cle && refus-- > 0;
+
+      expect(restaurerDonnees(sauvegarde(), DECEMBRE)).toBe(false);
+      expect(contenu).toEqual(avant);
+    });
+  }
+
+  test('un échec sur un appareil vierge ne laisse pas une moitié de sauvegarde', () => {
+    refusees = (k) => k === CLE_SUIVI;
+    expect(restaurerDonnees(sauvegarde(), DECEMBRE)).toBe(false);
+    expect(loadProfile()).toBeNull();
+  });
+});
+
+describe('tout effacer', () => {
+  test('emporte aussi les copies de secours, et laisse les lectures', () => {
+    saveProfile(PROFIL, DECEMBRE);
+    saveLu(['les-seances']);
+    contenu.set(CLE_SUIVI, 'cassé');
+    enregistrerPesee({ date: '2026-12-20', poids: 63 });
+
+    expect(effacerDonnees()).toBe(true);
+    expect([...contenu.keys()]).toEqual(['vitae.v1.lu']);
+  });
+
+  test('efface un historique illisible sans en garder de copie', () => {
+    contenu.set(CLE_SUIVI, 'cassé');
+    effacerDonnees();
+    expect(contenu.size).toBe(0);
+  });
+});

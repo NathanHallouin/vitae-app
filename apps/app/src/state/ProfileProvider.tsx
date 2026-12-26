@@ -15,11 +15,21 @@ import { nombreSaisi } from '@vitae/core/format';
 import { type CleCible, computeMetrics, type Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
 import { ageFrom, isWeightStale } from '@vitae/core/date';
+import {
+  type EcriturePesees,
+  type EcritureProfil,
+  effacerDonnees,
+  enregistrerPesee,
+  enregistrerProfil,
+  modifierProfil,
+  restaurerDonnees,
+  supprimerPesee as supprimer,
+} from '@vitae/core/donnees';
 import type { Exclusion } from '@vitae/core/recipes';
 import type { Sauvegarde } from '@vitae/core/sauvegarde';
 import type { StaleWeight } from '@vitae/core/state';
 import {
-  clearProfile,
+  datePoids,
   loadLu,
   loadProfile,
   loadSuivi,
@@ -27,18 +37,9 @@ import {
   oublierLue,
   type ProfileInput,
   type StoredProfile,
-  saveLu,
-  saveProfile,
-  saveSuivi,
   setProfileStore,
 } from '@vitae/core/storage';
-import {
-  ajouterPesee as ajouter,
-  construireSuivi,
-  type Pesee,
-  retirerPesee,
-  type Suivi,
-} from '@vitae/core/suivi';
+import { construireSuivi, type Pesee, type Suivi } from '@vitae/core/suivi';
 import {
   createContext,
   type ReactNode,
@@ -48,7 +49,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { LECTURE_IMMEDIATE, nativeProfileStore } from '@/lib/store';
+import { LECTURE_IMMEDIATE, nativeProfileStore, surChangementExterne } from '@/lib/store';
 
 // Avant tout rendu : `loadProfile()` dans l'initialisation d'état ci-dessous en dépend.
 setProfileStore(nativeProfileStore);
@@ -58,26 +59,18 @@ type Status = 'empty' | 'ready';
 
 interface Donnees {
   profile: StoredProfile | null;
-  staleWeight: StaleWeight | null;
+  /** le stockage a refusé le profil affiché : il disparaîtra avec la session */
+  nonEnregistre: boolean;
   pesees: Pesee[];
   /** les notions du cours déjà lues */
   lu: string[];
 }
 
+const VIDE: Donnees = { profile: null, nonEnregistre: false, pesees: [], lu: [] };
+
 /** Tout ce qui est persisté, lu d'un bloc pour n'ouvrir le stockage qu'une fois. */
 function lire(): Donnees {
-  const stored = loadProfile();
-  const pesees = loadSuivi();
-  const lu = loadLu();
-  if (!stored) return { profile: null, staleWeight: null, pesees, lu };
-  return {
-    profile: stored,
-    staleWeight: isWeightStale(stored.updatedAt)
-      ? { previous: stored.poids, updatedAt: stored.updatedAt }
-      : null,
-    pesees,
-    lu,
-  };
+  return { profile: loadProfile(), nonEnregistre: false, pesees: loadSuivi(), lu: loadLu() };
 }
 
 interface ProfileValue {
@@ -88,6 +81,8 @@ interface ProfileValue {
   age: number | null;
   /** poids enregistré datant de plus d'une semaine */
   staleWeight: StaleWeight | null;
+  /** vrai quand le profil n'a pas pu être enregistré et ne vaut que pour cette session */
+  nonEnregistre: boolean;
   /** poids cible choisi à la main sur l'écran « Mon poids » ; `null` = automatique */
   targetKey: CleCible | null;
   setTargetKey: (key: CleCible) => void;
@@ -114,8 +109,8 @@ interface ProfileValue {
   /** rend `false` si l'écriture n'a pas abouti — stockage plein, navigation privée verrouillée */
   ajouterPesee: (pesee: Pesee) => boolean;
   supprimerPesee: (date: string) => void;
-  /** remplace le profil et les pesées par ceux d'un fichier de sauvegarde */
-  restaurer: (sauvegarde: Sauvegarde) => void;
+  /** remplace les données par celles d'un fichier ; `false` si rien n'a pu être remplacé */
+  restaurer: (sauvegarde: Sauvegarde) => boolean;
   reset: () => void;
 }
 
@@ -128,17 +123,11 @@ export function useProfile(): ProfileValue {
 }
 
 export default function ProfileProvider({ children }: { children: ReactNode }) {
-  // Le profil et la fraîcheur du poids vont ensemble : un seul état, donc une seule lecture au
-  // montage, et pas de rendu intermédiaire où l'un serait à jour et l'autre non.
-  const [{ profile, staleWeight, pesees, lu }, setDonnees] = useState<Donnees>(() =>
-    LECTURE_IMMEDIATE ? lire() : { profile: null, staleWeight: null, pesees: [], lu: [] },
+  const [{ profile, nonEnregistre, pesees, lu }, setDonnees] = useState<Donnees>(() =>
+    LECTURE_IMMEDIATE ? lire() : VIDE,
   );
   const [targetKey, setTargetKey] = useState<CleCible | null>(null);
   const [coursRepousse, setCoursRepousse] = useState(false);
-
-  const setProfile = useCallback((next: StoredProfile | null) => {
-    setDonnees((avant) => ({ ...avant, profile: next, staleWeight: null }));
-  }, []);
 
   useEffect(() => {
     // Sur le web seulement : rattrape la lecture qui ne pouvait pas avoir lieu au premier rendu.
@@ -149,93 +138,77 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
     if (donnees.profile || donnees.pesees.length || donnees.lu.length) setDonnees(donnees);
   }, []);
 
+  // Un autre onglet a écrit : l'afficher ici aussi. Les écritures relisent de toute façon le
+  // stockage (voir `donnees.ts`) ; ceci évite de montrer entre-temps une courbe incomplète.
+  useEffect(
+    () =>
+      surChangementExterne(() =>
+        setDonnees((avant) => {
+          const donnees = lire();
+          // Un profil que le stockage a refusé n'y est pas : le relire l'effacerait de l'écran.
+          return avant.nonEnregistre
+            ? { ...donnees, profile: avant.profile, nonEnregistre: true }
+            : donnees;
+        }),
+      ),
+    [],
+  );
+
+  const afficherProfil = useCallback(({ ecrit, profil }: EcritureProfil) => {
+    setDonnees((avant) => ({ ...avant, profile: profil, nonEnregistre: !ecrit }));
+  }, []);
+
   const save = useCallback(
     (input: ProfileInput) => {
-      saveProfile(input);
-      setProfile(loadProfile());
+      afficherProfil(enregistrerProfil(input));
       setTargetKey(null);
     },
-    [setProfile],
+    [afficherProfil],
   );
 
   const setGoal = useCallback(
     (goal: GoalKey) => {
       if (!profile || profile.goal === goal) return;
-      const { v: _v, updatedAt: _updatedAt, ...rest } = profile;
-      saveProfile({ ...rest, goal });
-      setProfile(loadProfile());
+      const ecriture = modifierProfil(nonEnregistre ? profile : null, { goal });
+      if (ecriture) afficherProfil(ecriture);
       // Changer d'objectif invalide le poids cible choisi à la main.
       setTargetKey(null);
     },
-    [profile, setProfile],
+    [profile, nonEnregistre, afficherProfil],
   );
 
   const setExcluded = useCallback(
     (excluded: Exclusion[]) => {
-      if (!profile) return;
-      const { v: _v, updatedAt: _updatedAt, ...rest } = profile;
-      saveProfile({ ...rest, excluded });
-      setProfile(loadProfile());
+      const ecriture = modifierProfil(nonEnregistre ? profile : null, { excluded });
+      if (ecriture) afficherProfil(ecriture);
     },
-    [profile, setProfile],
+    [profile, nonEnregistre, afficherProfil],
   );
 
   /**
-   * Écrit les pesées, puis relit ce qui a été écrit.
-   *
-   * Relire plutôt que garder ce qu'on vient de poser : c'est le stockage qui fait autorité sur le
-   * tri, le dédoublonnage et les bornes, et l'état de l'écran doit être celui qui survivra au
-   * prochain démarrage — pas une version optimiste de celui-ci.
+   * Affiche les pesées réellement enregistrées, et non celles qu'on voulait écrire : l'état de
+   * l'écran doit être celui qui survivra au prochain démarrage, pas une version optimiste.
    */
-  const enregistrerPesees = useCallback((prochaines: Pesee[]) => {
-    const ecrit = saveSuivi(prochaines);
-    setDonnees((avant) => ({ ...avant, pesees: loadSuivi() }));
+  const afficherPesees = useCallback(({ ecrit, pesees, profil }: EcriturePesees) => {
+    setDonnees((avant) => ({
+      ...avant,
+      pesees,
+      // Un profil refusé par le stockage reste celui de la session.
+      profile: avant.nonEnregistre ? avant.profile : (profil ?? avant.profile),
+    }));
     return ecrit;
   }, []);
 
-  /**
-   * Enregistre une pesée, et fige le poids de départ si c'est la première.
-   *
-   * Le poids de départ ne se déduit pas de l'historique : la première pesée en sortirait, mais elle
-   * change dès qu'on supprime une entrée, et le chemin que le cadran affiche reculerait sans que
-   * rien ne se soit passé sur la balance. Il est donc écrit une fois, dans le profil, et jamais
-   * réécrit — pas même après un « Tout effacer » suivi d'un nouveau profil, qui repart de zéro de
-   * toute façon.
-   *
-   * L'écriture passe par le résultat d'`ajouter` et non par la pesée reçue : le métier borne,
-   * arrondit et dédoublonne, et une saisie aberrante qu'il aurait écartée ne doit pas devenir un
-   * point de départ.
-   *
-   * Deux précautions pour que cette écriture ne se voie nulle part ailleurs. L'horodatage d'origine
-   * est réécrit tel quel — `saveProfile` le rafraîchit par défaut, et un profil ainsi rajeuni
-   * passerait pour à jour alors que son poids, lui, n'a pas bougé : l'invitation à le corriger
-   * disparaîtrait au pire moment, juste après une pesée. Et l'état est mis à jour ici plutôt que
-   * par `setProfile`, qui efface `staleWeight` — ce qu'une pesée n'a aucune raison de faire.
-   */
   const ajouterPesee = useCallback(
-    (pesee: Pesee) => {
-      const prochaines = ajouter(pesees, pesee);
-      const ecrit = enregistrerPesees(prochaines);
-
-      if (!profile || profile.poidsDepart !== undefined) return ecrit;
-      if (pesees.length !== 0 || prochaines.length !== 1) return ecrit;
-
-      const { v: _v, updatedAt, ...rest } = profile;
-      saveProfile({ ...rest, poidsDepart: prochaines[0].poids }, new Date(updatedAt));
-      setDonnees((avant) => ({ ...avant, profile: loadProfile() }));
-
-      // Le sort du poids de départ n'entre pas dans le retour, et c'est délibéré : s'il n'a pas pu
-      // s'écrire alors que la pesée l'a été, l'écran retombe sur la première pesée de l'historique
-      // (voir `PoidsScreen`), qui vaut exactement la même chose à cet instant. Il n'y a rien à
-      // annoncer, donc rien à faire remonter — c'est le repli qui tient lieu de compensation.
-      return ecrit;
-    },
-    [pesees, enregistrerPesees, profile],
+    (pesee: Pesee) => afficherPesees(enregistrerPesee(pesee)),
+    [afficherPesees],
   );
 
   const supprimerPesee = useCallback(
-    (date: string) => enregistrerPesees(retirerPesee(pesees, date)),
-    [pesees, enregistrerPesees],
+    (date: string) => {
+      afficherPesees(supprimer(date));
+    },
+    [afficherPesees],
   );
 
   /**
@@ -256,14 +229,12 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const restaurer = useCallback((sauvegarde: Sauvegarde) => {
-    if (sauvegarde.profil) {
-      const { v: _v, updatedAt: _updatedAt, ...champs } = sauvegarde.profil;
-      saveProfile(champs);
+    const reussi = restaurerDonnees(sauvegarde);
+    if (reussi) {
+      setDonnees(lire());
+      setTargetKey(null);
     }
-    saveSuivi(sauvegarde.pesees);
-    saveLu(sauvegarde.lu);
-    setDonnees(lire());
-    setTargetKey(null);
+    return reussi;
   }, []);
 
   /**
@@ -271,18 +242,24 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
    *
    * C'est ce que le bouton promet, et une donnée de santé oubliée dans un coin après un effacement
    * demandé serait la pire des surprises. La sauvegarde JSON existe pour qui veut les garder.
+   *
+   * L'état est relu plutôt que vidé : si l'effacement échoue, l'écran doit montrer ce qui reste.
    */
   const reset = useCallback(() => {
-    clearProfile();
-    saveSuivi([]);
-    // Le cours n'est pas effacé : ce n'est pas une donnée personnelle, c'est une lecture. Repartir
-    // de la première notion parce qu'on a corrigé son poids n'aurait aucun sens, et le bouton ne
-    // promet que d'effacer ce qui vous concerne.
-    setDonnees({ profile: null, staleWeight: null, pesees: [], lu: loadLu() });
+    effacerDonnees();
+    setDonnees(lire());
     setTargetKey(null);
   }, []);
 
   const age = profile ? ageFrom(profile.naissance) : null;
+
+  // Déduit du profil et non rangé à côté : chaque écriture devait sinon penser à le tenir à jour,
+  // et changer d'objectif l'effaçait.
+  const staleWeight = useMemo<StaleWeight | null>(() => {
+    if (!profile) return null;
+    const date = datePoids(profile);
+    return isWeightStale(date) ? { previous: profile.poids, updatedAt: date } : null;
+  }, [profile]);
 
   const metrics = useMemo(() => {
     if (!profile || age === null) return null;
@@ -311,6 +288,7 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       metrics,
       age,
       staleWeight,
+      nonEnregistre,
       targetKey,
       setTargetKey,
       save,
@@ -332,6 +310,7 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       metrics,
       age,
       staleWeight,
+      nonEnregistre,
       targetKey,
       save,
       setGoal,

@@ -15,7 +15,7 @@ import { ajouterPesee, type Pesee, POIDS_MAX, POIDS_MIN } from './suivi';
 
 // La clé reste inchangée entre les versions : c'est le champ `v` qui porte le format, sinon un
 // profil v1 deviendrait illisible et ne pourrait plus être migré.
-const PROFILE_KEY = 'vitae.v1.profile';
+export const PROFILE_KEY = 'vitae.v1.profile';
 export const PROFILE_VERSION = 3;
 
 export interface StoredProfile {
@@ -45,11 +45,26 @@ export interface StoredProfile {
    * sur la première pesée. C'est aussi pourquoi il n'est jamais réécrit une fois posé.
    */
   poidsDepart?: number;
-  /** dernière modification, ISO ; sert à décider si le poids est encore d'actualité */
+  /**
+   * Quand ce poids a été saisi, ISO ; c'est lui qui dit s'il est encore d'actualité.
+   *
+   * `updatedAt` tenait ce rôle, et il bouge à chaque modification : cocher un filtre de recettes
+   * faisait passer pour récent un poids de trois mois, et l'invitation à se repeser disparaissait.
+   *
+   * Facultatif, donc sans changement de version : un profil d'avant ce champ se lit par
+   * `datePoids`, qui retombe sur `updatedAt`.
+   */
+  poidsLe?: string;
+  /** dernière modification, ISO ; sert à décider de l'écran d'ouverture */
   updatedAt: string;
 }
 
 export type ProfileInput = Omit<StoredProfile, 'v' | 'updatedAt'>;
+
+/** La date du poids enregistré, y compris pour un profil antérieur à `poidsLe`. */
+export function datePoids(profil: StoredProfile): string {
+  return profil.poidsLe ?? profil.updatedAt;
+}
 
 const GOALS: GoalKey[] = ['seche', 'recomp', 'masse', 'maintien'];
 
@@ -116,6 +131,12 @@ export function parseProfile(raw: string | null): StoredProfile | null {
       ? p.poidsDepart
       : undefined;
 
+  // Même règle : une date illisible tombe seule, et `datePoids` retombe sur `updatedAt`.
+  const poidsLe =
+    typeof p.poidsLe === 'string' && !Number.isNaN(new Date(p.poidsLe).getTime())
+      ? p.poidsLe
+      : undefined;
+
   return {
     v: PROFILE_VERSION,
     sexe: p.sexe,
@@ -127,12 +148,17 @@ export function parseProfile(raw: string | null): StoredProfile | null {
     goal: p.goal as GoalKey,
     excluded: lireExclusions(p.excluded),
     ...(depart === undefined ? {} : { poidsDepart: depart }),
+    ...(poidsLe === undefined ? {} : { poidsLe }),
     updatedAt: p.updatedAt,
   };
 }
 
 /**
  * Le contrat que doivent remplir `localStorage` et MMKV.
+ *
+ * **Une écriture qui n'aboutit pas doit lever.** C'est ici, et nulle part avant, que l'exception
+ * devient un booléen : un adaptateur qui l'avale fait annoncer à l'écran un enregistrement qui n'a
+ * pas eu lieu. Celui du site le faisait, et rien ne le voyait — voir `store.web.test.ts`.
  *
  * Volontairement synchrone : l'application lit le profil au montage et affiche des chiffres dans
  * la foulée. Un support asynchrone imposerait un état de chargement à chaque écran, c'est-à-dire
@@ -195,21 +221,11 @@ export function saveProfile(profile: ProfileInput, now: Date = new Date()): bool
     ...profile,
     updatedAt: now.toISOString(),
   };
-  try {
-    store.setItem(PROFILE_KEY, JSON.stringify(payload));
-    return true;
-  } catch {
-    return false;
-  }
+  return ecrireCle(PROFILE_KEY, JSON.stringify(payload));
 }
 
 export function clearProfile(): boolean {
-  try {
-    store.removeItem(PROFILE_KEY);
-    return true;
-  } catch {
-    return false;
-  }
+  return effacerCle(PROFILE_KEY);
 }
 
 /**
@@ -239,6 +255,15 @@ export function ecrireCle(key: string, value: string): boolean {
   }
 }
 
+export function effacerCle(key: string): boolean {
+  try {
+    store.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * L'historique des pesées, sous sa propre clé versionnée.
  *
@@ -248,7 +273,7 @@ export function ecrireCle(key: string, value: string): boolean {
  *
  * `PROFILE_KEY` a montré la voie : la clé ne bouge pas, c'est le champ `v` qui porte le format.
  */
-const SUIVI_KEY = 'vitae.v1.suivi';
+export const SUIVI_KEY = 'vitae.v1.suivi';
 const SUIVI_VERSION = 1;
 
 /**
@@ -259,21 +284,24 @@ const SUIVI_VERSION = 1;
  * pire réponse possible. Chaque entrée est donc jugée seule, et les mauvaises sont écartées.
  */
 function parseSuivi(raw: string | null): Pesee[] {
-  if (!raw) return [];
+  return lirePesees(entreesDuSuivi(raw) ?? []);
+}
+
+/** Les entrées brutes de l'historique ; `null` s'il n'y en a pas, ou s'il est illisible en bloc. */
+function entreesDuSuivi(raw: string | null): unknown[] | null {
+  if (!raw) return null;
 
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    return [];
+    return null;
   }
-  if (typeof data !== 'object' || data === null) return [];
+  if (typeof data !== 'object' || data === null) return null;
 
   const enveloppe = data as Record<string, unknown>;
-  if (enveloppe.v !== SUIVI_VERSION) return [];
-  if (!Array.isArray(enveloppe.pesees)) return [];
-
-  return lirePesees(enveloppe.pesees);
+  if (enveloppe.v !== SUIVI_VERSION) return null;
+  return Array.isArray(enveloppe.pesees) ? enveloppe.pesees : null;
 }
 
 /** Les entrées valides d'une liste quelconque, triées et dédoublonnées par jour. */
@@ -298,19 +326,46 @@ export function loadSuivi(): Pesee[] {
 }
 
 /**
+ * Les historiques que l'application n'a pas su relire, gardés tels quels.
+ *
+ * Un historique illisible en bloc — tronqué, ou écrit par une version plus récente — se lit comme
+ * une liste vide. L'écran s'en accommode ; la pesée suivante, elle, écrivait cette liste vide plus
+ * une entrée par-dessus des années de mesures. La valeur brute est donc copiée ici d'abord.
+ *
+ * Elle ne se relit pas toute seule : elle part avec la sauvegarde JSON, d'où une version capable de
+ * la comprendre — ou une main — pourra la reprendre.
+ */
+export const SECOURS_KEY = 'vitae.v1.suivi.secours';
+
+/** L'historique brut s'il existe et ne se lit pas, sinon `null`. */
+function suiviIllisible(): string | null {
+  const brut = lireCle(SUIVI_KEY);
+  return brut && entreesDuSuivi(brut) === null ? brut : null;
+}
+
+/** Les copies de secours, l'historique en place compris s'il est lui-même illisible. */
+export function lireSecours(): string[] {
+  // Même forme et même tolérance que les notions lues : une liste de chaînes, sans doublon.
+  const gardes = parseLu(lireCle(SECOURS_KEY));
+  const enPlace = suiviIllisible();
+  return enPlace === null ? gardes : [...new Set([...gardes, enPlace])];
+}
+
+/**
  * Écrit l'historique des pesées, et rend si l'écriture a abouti.
  *
  * C'est ici que le silence coûtait le plus cher : une pesée est une donnée que l'utilisateur vient
- * de produire et qu'il ne peut pas reconstituer. L'écran de suivi lit désormais ce retour et le
- * dit — voir `SuiviCard`.
+ * de produire et qu'il ne peut pas reconstituer. L'écran de suivi lit ce retour et le dit — voir
+ * `SuiviCard`.
+ *
+ * Un historique illisible est mis de côté avant d'être remplacé ; si la copie ne passe pas, rien
+ * n'est écrit. Refuser une pesée se voit et se rattrape, en perdre deux ans, non.
  */
 export function saveSuivi(pesees: Pesee[]): boolean {
-  try {
-    store.setItem(SUIVI_KEY, JSON.stringify({ v: SUIVI_VERSION, pesees }));
-    return true;
-  } catch {
+  if (suiviIllisible() !== null && !ecrireCle(SECOURS_KEY, JSON.stringify(lireSecours()))) {
     return false;
   }
+  return ecrireCle(SUIVI_KEY, JSON.stringify({ v: SUIVI_VERSION, pesees }));
 }
 
 /**
@@ -358,7 +413,7 @@ export function marquerOuverture(now: Date = new Date()): void {
  * puis remise garderait ainsi sa marque, et c'est `nombreDeLues` — dans `cours.ts` — qui ignore
  * ce qu'il ne connaît pas au moment de compter.
  */
-const LU_KEY = 'vitae.v1.lu';
+export const LU_KEY = 'vitae.v1.lu';
 
 export function parseLu(raw: string | null): string[] {
   if (!raw) return [];
@@ -399,6 +454,11 @@ export function oublierLue(slug: string): string[] {
   return prochaines;
 }
 
-export function saveLu(slugs: string[]): void {
-  ecrireCle(LU_KEY, JSON.stringify([...new Set(slugs)]));
+export function saveLu(slugs: string[]): boolean {
+  return ecrireCle(LU_KEY, JSON.stringify([...new Set(slugs)]));
+}
+
+/** Vrai si un changement sur cette clé touche ce qu'affiche l'application ; `null` = tout vidé. */
+export function concerneLesDonnees(key: string | null): boolean {
+  return key === null || key === PROFILE_KEY || key === SUIVI_KEY || key === LU_KEY;
 }

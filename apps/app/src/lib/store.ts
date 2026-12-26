@@ -24,6 +24,11 @@ export const nativeProfileStore: ProfileStore = {
   },
 };
 
+/** En natif, il n'y a qu'une application ouverte : personne d'autre n'écrit dans ce stockage. */
+export function surChangementExterne(_rappel: () => void): () => void {
+  return () => {};
+}
+
 /**
  * Le thème choisi, à part du profil.
  *
