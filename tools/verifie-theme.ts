@@ -3,66 +3,100 @@
  *
  * ## Le défaut que ce script empêche de revenir
  *
- * Les variables sombres étaient **absentes du paquet Android**. Pas fausses, pas mal appliquées :
- * absentes. Les vingt et une variables du thème n'avaient que leur valeur claire, et la bascule de
- * thème du profil ne pouvait donc rien changer sur téléphone.
- *
- * Le compilateur de NativeWind lit la feuille dans l'ordre. Pour reconnaître `.dark:root` comme
- * « les variables du thème sombre », il lui faut d'abord avoir lu `@cssInterop set darkMode class
- * dark`, que NativeWind injecte dans la couche `base`. `global.css` importait les jetons **avant**
- * les directives — comme la spécification CSS l'exige d'un `@import` — donc `.dark:root` était
- * évalué alors que le compilateur croyait encore le thème sombre piloté par une requête média. Il
- * ne reconnaissait pas le sélecteur, et jetait le bloc en silence.
+ * Les variables sombres ont été **absentes du paquet Android**. Pas fausses, pas mal appliquées :
+ * absentes. Toutes les variables du thème n'avaient que leur valeur claire, et la bascule de thème
+ * du profil ne pouvait donc rien changer sur téléphone. L'outil d'alors, NativeWind, ne
+ * reconnaissait pas le sélecteur sombre à l'endroit où il était écrit, et jetait le bloc en silence.
  *
  * **Rien ne pouvait le voir.** Le site, lui, marchait : un navigateur applique le CSS tel quel,
- * sans passer par ce compilateur. Le typage, les tests, la CI, l'export web : tout était vert. Il
- * fallait un appareil — ou ce script.
+ * alors que le téléphone reçoit une traduction. Le typage, les tests, l'export web : tout était
+ * vert. Uniwind a remplacé NativeWind, mais il traduit lui aussi, donc la question reste entière.
  *
  * ## Ce qu'il fait
  *
- * Il compile `global.css` exactement comme Metro le fait pour Android (`NATIVEWIND_OS`), passe le
- * résultat dans le compilateur de NativeWind, et vérifie que **chaque** variable de thème porte ses
- * deux valeurs. C'est le dernier point où l'on peut encore voir ce que l'application recevra.
+ * Il passe `global.css` dans le transformateur de Metro, avec la vraie configuration de
+ * l'application, puis exécute le module obtenu devant un faux Uniwind qui se contente de noter ce
+ * qu'on lui donne. C'est exactement ce que l'application reçoit à son démarrage. Il vérifie ensuite
+ * que **chaque** variable déclarée dans `tokens.ts` porte ses deux valeurs, et les bonnes.
  *
  * `bun run verifie:theme`
  */
 
-import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-// Sous-chemin interne de NativeWind : il porte ses propres déclarations, mais rien ne garantit
-// leur stabilité — le test d'injection ci-dessous est ce qui protège vraiment cet appel.
-import { cssToReactNativeRuntime } from 'react-native-css-interop/dist/css-to-rn/index.js';
+import { CSS_VARIABLES, DARK, LIGHT, type Palette } from '@vitae/core/tokens';
 
-const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const APP = path.join(RACINE, 'apps/app');
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../apps/app');
+const FEUILLE = 'global.css';
 
-const css = execFileSync(
-  'bun',
-  ['x', 'tailwindcss', '-i', './global.css', '-c', './tailwind.config.js'],
-  { cwd: APP, env: { ...process.env, NATIVEWIND_OS: 'android' }, maxBuffer: 64 * 1024 * 1024 },
-).toString();
+// Uniwind cherche la feuille depuis le dossier courant, comme Metro lancé dans `apps/app`.
+process.chdir(APP);
 
-interface Sortie {
-  flags?: Record<string, string>;
-  rootVariables?: Record<string, { light?: string; dark?: string }>;
+type Table = Record<string, (variables: unknown) => unknown>;
+interface Feuille {
+  scopedVars: Record<string, Table>;
 }
-const sortie = cssToReactNativeRuntime(css, {}) as Sortie;
-const variables = sortie.rootVariables ?? {};
-const noms = Object.keys(variables).filter((n) => n.startsWith('--t-'));
 
+const requis = createRequire(path.join(APP, 'package.json'));
+const { transformer, transformerPath } = requis('./metro.config.js');
+const { transform } = requis(transformerPath);
+
+const sortie = await transform(transformer, APP, FEUILLE, await readFile(FEUILLE), {
+  dev: false,
+  hot: false,
+  minify: false,
+  platform: 'android',
+  type: 'module',
+  inlineRequires: false,
+  unstable_transformProfile: 'default',
+  customTransformOptions: {},
+});
+
+/** Exécute le module compilé, et rend ce qu'il transmet à Uniwind. */
+function recevoir(code: string): Feuille | null {
+  let feuille: Feuille | null = null;
+  const uniwind = {
+    Uniwind: {
+      __reinit: (fabrique: (rt: unknown) => Feuille) => {
+        feuille = fabrique({});
+      },
+    },
+  };
+  const definir = (module: (...arguments_: unknown[]) => void) => {
+    const charger = () => uniwind;
+    module(globalThis, charger, charger, charger, { exports: {} }, {}, [0]);
+  };
+  new Function('__d', code)(definir);
+  return feuille;
+}
+
+const feuille = recevoir(sortie.output[0].data.code);
 const fautes: string[] = [];
 
-if (sortie.flags?.darkMode !== 'class dark') {
-  fautes.push(`le drapeau darkMode vaut « ${sortie.flags?.darkMode} », attendu « class dark »`);
+/** Les deux écritures d'une couleur se valent : le compilateur réécrit `rgba()` en hexadécimal. */
+function normale(couleur: unknown): string {
+  const [r, v, b, a = 1] = Bun.color(String(couleur), '[rgba]') ?? [];
+  return r === undefined ? `illisible (${couleur})` : [r, v, b, Math.round(a * 100)].join();
 }
-if (noms.length === 0) {
-  fautes.push('aucune variable de thème extraite : la feuille n’a pas compilé comme prévu');
-}
-for (const nom of noms) {
-  const v = variables[nom];
-  if (!v?.light) fautes.push(`${nom} : pas de valeur claire`);
-  if (!v?.dark) fautes.push(`${nom} : pas de valeur sombre`);
+
+const themes: Array<[string, string, Palette]> = [
+  ['claire', '__uniwind-theme-light', LIGHT],
+  ['sombre', '__uniwind-theme-dark', DARK],
+];
+const cles = Object.keys(CSS_VARIABLES) as Array<keyof Palette>;
+
+for (const [nom, portee, palette] of themes) {
+  const table = feuille?.scopedVars[portee] ?? {};
+  for (const cle of cles) {
+    const variable = CSS_VARIABLES[cle];
+    const recue = table[variable]?.({});
+    if (recue === undefined) fautes.push(`${variable} : pas de valeur ${nom}`);
+    else if (normale(recue) !== normale(palette[cle])) {
+      fautes.push(`${variable} : valeur ${nom} ${recue}, attendu ${palette[cle]}`);
+    }
+  }
 }
 
 if (fautes.length > 0) {
@@ -72,4 +106,4 @@ if (fautes.length > 0) {
   process.exit(1);
 }
 
-console.log(`thème natif vérifié · ${noms.length} variables, chacune avec ses deux valeurs`);
+console.log(`thème natif vérifié · ${cles.length} variables, chacune avec ses deux valeurs`);

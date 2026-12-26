@@ -32,7 +32,11 @@ export default function SuiteEcran({ data }: { data: Explainer }) {
           accessibilityRole="link"
           className="flex-row items-center gap-2 self-start rounded-control py-1 active:opacity-70"
         >
-          <Text className="text-option font-sans-medium text-primary-ink">{data.suite.label}</Text>
+          {/* `shrink` : en natif un texte ne rétrécit pas de lui-même. Sans lui, un libellé trop long pour
+              l’écran pousse la flèche dehors au lieu de passer à la ligne. */}
+          <Text className="shrink text-option font-sans-medium text-primary-ink">
+            {data.suite.label}
+          </Text>
           <Icon name="flecheDroite" size={15} color={palette.primaryInk} />
         </Pressable>
       </Link>

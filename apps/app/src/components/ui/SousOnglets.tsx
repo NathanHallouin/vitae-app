@@ -88,7 +88,7 @@ export default function SousOnglets({
               <Text
                 numberOfLines={1}
                 className={cx(
-                  'text-base',
+                  'shrink text-base',
                   selectionne ? 'font-sans-medium text-primary-ink' : 'font-sans text-muted2',
                 )}
               >

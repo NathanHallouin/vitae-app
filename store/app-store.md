@@ -125,7 +125,7 @@ pas l'ajouter sans revenir ici et sur `packages/core/src/legal.ts`.
 
 ## Chiffrement
 
-`ITSAppUsesNonExemptEncryption` est à `false` dans `app.config.ts`. Le questionnaire de conformité
+`ITSAppUsesNonExemptEncryption` est à `false` dans `app.config.js`. Le questionnaire de conformité
 à l'exportation ne sera donc pas reposé à chaque envoi.
 
 ## Notes pour l'examinateur

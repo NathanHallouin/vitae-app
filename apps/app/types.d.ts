@@ -8,8 +8,8 @@
  * et les propriétés de style propres au web.
  *
  * Déclarer la référence nous-mêmes règle le problème sans avoir à versionner un fichier qu'Expo
- * réécrit. Celle de NativeWind, elle, vit dans `nativewind-env.d.ts`, que NativeWind engendre en
- * demandant explicitement qu'on le committe.
+ * réécrit. Celle d'Uniwind, elle, vit dans `uniwind-types.d.ts`, qu'il réécrit à chaque compilation
+ * — à l'identique, et versionné pour que la vérification de types passe avant tout export.
  */
 
 /// <reference types="expo/types" />

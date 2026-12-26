@@ -43,11 +43,11 @@ committer :
 export EAS_PROJECT_ID=...         # ou dans le fichier .env local, jamais versionné
 ```
 
-`app.config.ts` le lit dans `extra.eas.projectId`.
+`app.config.js` le lit dans `extra.eas.projectId`.
 
 ## 3. Réserver les identifiants d'application
 
-Ils sont figés dans `app.config.ts` et **ne pourront plus changer après la première publication** :
+Ils sont figés dans `app.config.js` et **ne pourront plus changer après la première publication** :
 
 - iOS et Android : `fr.metabolismedebase.app`
 
@@ -65,7 +65,7 @@ bunx eas-cli@latest submit --profile production --platform android
 ```
 
 Les numéros de build sont gérés par EAS (`appVersionSource: "remote"`, `autoIncrement: true`) : il
-n'y a rien à incrémenter à la main. Seul `VERSION`, dans `app.config.ts`, se met à jour à chaque
+n'y a rien à incrémenter à la main. Seul `VERSION`, dans `app.config.js`, se met à jour à chaque
 version visible par l'utilisateur.
 
 Le profil `production` d'Android livre un **app bundle** et le dépose en **piste interne, en

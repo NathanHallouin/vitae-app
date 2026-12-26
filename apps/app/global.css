@@ -1,17 +1,94 @@
 /*
- * Les jetons viennent de `@vitae/core/tokens` : voir `tools/build-tokens.ts`, qui écrit le fichier
- * importé ci-dessous. NativeWind sait lire des variables CSS et les redéfinir sous `.dark`, si
- * bien que la bascule de thème ne re-rend rien : on change la classe racine, les variables
- * changent, et tout l'arbre se repeint.
+ * Le thème : quelles classes existent, et ce qu'elles valent.
  *
- * L'import précède les directives : la spécification CSS exige que `@import` vienne en tête, et
- * un import placé après serait ignoré par un navigateur strict.
+ * Tailwind 4 se configure ici, en CSS, et non plus dans un `tailwind.config.js`. Uniwind compile
+ * cette feuille deux fois : telle quelle pour le site, en styles React Native pour le téléphone.
+ *
+ * Les valeurs viennent de `@vitae/core/tokens` : voir `tools/build-tokens.ts`, qui écrit le fichier
+ * importé ci-dessous. Changer de thème ne change que des variables, jamais les classes.
+ *
+ * `source(none)` : sans lui, Tailwind fouille tout le dossier et engendre une classe pour chaque mot
+ * qui y ressemble. Seuls les deux dossiers nommés par `@source` en portent.
  */
+@import "tailwindcss" source(none);
+@import "uniwind";
 @import "./src/theme/tokens.generated.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@source "./app/**/*.{ts,tsx}";
+@source "./src/**/*.{ts,tsx}";
+
+/*
+ * `inline` : la classe écrit `var(--t-…)` elle-même au lieu de passer par une seconde variable. C'est
+ * la variable `--t-…` qui change avec le thème, donc c'est elle que la classe doit lire.
+ */
+@theme inline {
+  --color-bg: var(--t-bg);
+  --color-surface: var(--t-surface);
+  --color-surface2: var(--t-surface2);
+  --color-ink: var(--t-text);
+  --color-muted: var(--t-muted);
+  --color-muted2: var(--t-muted2);
+  --color-faint: var(--t-faint);
+  --color-divider: var(--t-divider);
+  --color-line: var(--t-border);
+  --color-line-strong: var(--t-border-strong);
+  --color-primary: var(--t-primary);
+  --color-primary-dark: var(--t-primary-dark);
+  --color-primary-ink: var(--t-primary-ink);
+  --color-primary-tint: var(--t-primary-tint);
+  /* Le fond des jauges et de l'arc du cadran. Distinct de `divider`, qui sépare : un filet doit se
+     voir à peine, un fond de jauge doit se lire comme une valeur. */
+  --color-gauge-track: var(--t-gauge-track);
+  --color-hero-from: var(--t-hero-from);
+  --color-hero-to: var(--t-hero-to);
+  --color-hero-text: var(--t-hero-text);
+  --color-accent: var(--t-accent);
+  --color-error-bg: var(--t-error-bg);
+  --color-error-ink: var(--t-error-ink);
+  --color-warn-bg: var(--t-warn-bg);
+  --color-warn-ink: var(--t-warn-ink);
+  --color-macro-prot: var(--t-macro-prot);
+  --color-macro-fat: var(--t-macro-fat);
+  --color-macro-carb: var(--t-macro-carb);
+  --color-marker: var(--t-marker);
+  --color-doodle-ink: var(--t-doodle-ink);
+  --color-doodle-accent: var(--t-doodle-accent);
+}
+
+/*
+ * Une famille par graisse, et pas de `font-semibold`.
+ *
+ * Sur le web, `font-weight: 600` demande au navigateur d'aller chercher la coupe adéquate dans la
+ * famille. React Native ne sait pas faire cela : sur Android il fabrique une fausse graisse en
+ * épaississant le tracé, ce qui donne un rendu sale sur les petits corps — et c'est justement là que
+ * l'interface met ses libellés. Nommer chaque coupe évite la synthèse, au prix d'un
+ * `font-sans-medium` un peu plus bavard que `font-medium`.
+ *
+ * `display` et `sans-bold` désignent la même coupe : une seule famille porte les titres, les libellés
+ * et les chiffres. Les deux noms restent parce qu'ils ne disent pas la même chose — `display` est un
+ * rôle (le grand chiffre, le titre), `sans-bold` est une graisse. Le jour où le rôle changera de
+ * coupe, un seul nom sera à toucher.
+ */
+@theme {
+  --font-display: "SpaceGrotesk_700Bold";
+  --font-sans: "SpaceGrotesk_400Regular";
+  --font-sans-medium: "SpaceGrotesk_500Medium";
+  --font-sans-bold: "SpaceGrotesk_700Bold";
+}
+
+/*
+ * Les champs de saisie du site gardent la police du système.
+ *
+ * Tailwind 4 leur fait hériter celle de la page, avec son interligne : chaque champ gagnait cinq
+ * pixels de haut et changeait de caractères. En natif, la règle ne s'applique à rien.
+ */
+@layer base {
+  input {
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: normal;
+  }
+}
 
 @layer components {
   /* Carte : bordure fine et fond plein, jamais d'ombre portée. */

@@ -87,7 +87,7 @@ function svg({
 const IMAGES = [
   // Opaque et pleine : iOS masque lui-même les coins.
   { nom: 'icon.png', taille: 1024, echelle: 0.62, fond: LIGHT.primary, dossier: ASSETS },
-  // Le calque avant d'Android : le dessin reste dans la zone sûre, le fond vient d'`app.config.ts`.
+  // Le calque avant d'Android : le dessin reste dans la zone sûre, le fond vient d'`app.config.js`.
   { nom: 'adaptive-icon.png', taille: 1024, echelle: 0.44, fond: null, dossier: ASSETS },
   // Posée au centre de l'écran de démarrage, dont le fond est déjà de la couleur du thème.
   { nom: 'splash-icon.png', taille: 512, echelle: 0.7, fond: LIGHT.primary, dossier: ASSETS },

@@ -52,8 +52,8 @@ export default function DateField({
       onChange={(e) => onChange(e.target.value)}
       onFocus={() => setFocalise(true)}
       onBlur={() => setFocalise(false)}
-      // Les classes NativeWind ne s'appliquent pas à un élément du DOM : les jetons du thème sont
-      // donc lus par `usePalette`, ce qui garde la bascule clair / sombre.
+      // Uniwind ne traduit pas les classes d'un élément du DOM : les jetons du thème sont donc lus par
+      // `usePalette`, ce qui garde la bascule clair / sombre.
       style={{
         width: '100%',
         boxSizing: 'border-box',

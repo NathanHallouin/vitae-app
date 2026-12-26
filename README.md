@@ -353,10 +353,10 @@ surveiller : un caractère fabriqué à l'exécution et absent des sources sorti
 site, mais correctement en natif, qui garde la police entière.
 
 Le nom des trois coupes est écrit à **cinq** endroits qu'aucun contrôle ne rapproche :
-`tools/polices.ts` (les scripts), `apps/app/tailwind.config.js` (une famille par graisse),
+`tools/polices.ts` (les scripts), `apps/app/global.css` (une famille par graisse),
 `src/lib/polices.ts` (le chargement natif), `+html.tsx` (les `@font-face`) et
-`app/(tabs)/_layout.tsx` — la barre d'onglets est dessinée par React Navigation, hors de l'arbre
-NativeWind, et n'a donc pas d'autre moyen de nommer sa coupe. Une divergence fait retomber
+`app/(tabs)/_layout.tsx` — la barre d'onglets est dessinée par React Navigation, hors de
+l'arbre qu'Uniwind traduit, et n'a donc pas d'autre moyen de nommer sa coupe. Une divergence fait retomber
 l'interface sur la police système, sans erreur.
 
 ### Le suivi de poids, et pourquoi il ne se superpose pas à la projection
@@ -405,17 +405,13 @@ côtés sans que personne ne voie ce qui a été choisi.
 
 Les variables CSS de `tokens.generated.css` peignent tout ce qui passe par une classe ; `usePalette`
 sert les mêmes couleurs en JavaScript pour ce que le CSS ne peut pas peindre — dégradés, tracés SVG,
-icônes. Le sélecteur est `.dark:root`, donc **tout dépend d'une classe posée sur `<html>`**.
+icônes. Les deux suivent `Uniwind.setTheme`, appelé au chargement de `ColorMode.tsx`, qui pose la
+classe `light` ou `dark` sur `<html>` et rend le mode effectif à `useUniwind()`.
 
-Tant que la préférence vaut « système », NativeWind ne la pose pas sur le web : `useColorScheme()`
-rendait bien `dark`, la palette JavaScript suivait, et les variables restaient claires. Résultat :
-fonds et textes en clair, accents dans la couleur du thème sombre, sur tout premier visiteur d'un
-système en sombre. Deux bascules explicites remettaient les choses d'aplomb, ce qui n'est pas une
-solution.
-
-`src/theme/classeTheme.web.ts` écrit donc le mode **effectif** dans le document à chaque changement.
-Le défaut ne se voyait pas en lisant le code — il s'est révélé en ajoutant une courbe qui sortait
-dans la couleur du thème sombre sur une page claire.
+Elles ont divergé longtemps : tant que la préférence valait « système », rien ne posait la classe,
+et tout premier visiteur d'un système en sombre voyait des fonds clairs avec des accents sombres. Le
+défaut ne se lisait pas dans le code. Après avoir touché au thème, essayer les trois choix **et** le
+retour à « système » depuis un choix explicite, avec un système clair puis sombre.
 
 ### Les avis de sécurité sur les dépendances
 
@@ -443,13 +439,25 @@ version d'Expo.
 
 ### Monter les versions
 
-Expo choisit, pas npm. `bun outdated` proposera toujours un React Native, un React ou un Reanimated
-plus récents : ce sont des versions que le SDK n'a pas éprouvées ensemble. `bun x expo install --check`,
-depuis `apps/app`, dit lesquelles prendre. Trois retenues, au 26 décembre 2026 :
+Expo choisit, pas npm, et `bun x expo install --check`, depuis `apps/app`, dit quoi prendre. Ce
+dépôt s'en écarte pour sept paquets, listés dans `expo.install.exclude` d'`apps/app/package.json` :
+Reanimated, Worklets, Gesture Handler, `react-native-svg`, `react-native-web`, le sélecteur de date
+et TypeScript. Chacun déclare accepter React Native 0.88, mais **Expo 58 n'a pas été éprouvé avec
+eux**, et la CI ne compile pas le code natif. Si un build natif échoue, commencer par revenir aux
+versions d'Expo : retirer un paquet de la liste, puis `bun x expo install --fix`.
 
-- **Tailwind 3.** La version 4 demande NativeWind 5, encore en préversion.
-- **TypeScript 6.** La 7 vérifie le dépôt sans une erreur, mais Expo s'en sert aussi pour lire
-  `app.config.ts`, par une interface de Node que Bun n'offre pas : l'export échoue sans Node.
+Ce qu'il faut savoir avant de monter plus haut, au 26 décembre 2026 :
+
+- **Reanimated s'arrête à 4.8, et Worklets à 0.14.** Avec Worklets 0.15, tout code natif qui s'en
+  sert doit déclarer `WORKLETS_STABLE_API_TARGET`. `expo-modules-core` 58 ne le fait pas : la
+  compilation iOS et Android s'arrêterait sur une erreur, alors que l'installation, les types et
+  `expo export` passent. Avant de monter, chercher ce nom dans `node_modules/expo-modules-core`.
+- **React Native 0.89 et React 19.3.1 attendent Expo 59.** React Native 0.88 embarque un moteur de
+  rendu qui exige React 19.3.0 exactement, et s'arrête au démarrage avec un autre.
+- **TypeScript 7 oblige `app.config.js` à rester en JavaScript.** Pour lire un `app.config.ts`, Expo
+  passerait par une interface de Node que Bun n'offre pas, et l'export échouerait.
+- **Tailwind 4 passe par Uniwind.** NativeWind ne le prend en charge que dans sa version 5, encore
+  en préversion.
 - **Le lockfile s'écrit avec le Bun de la CI**, celui de `ci.yml`. Un Bun 1.4 qui le crée de zéro
   lui donne un format que le 1.3 refuse, et `--frozen-lockfile` échoue à la première étape :
   `bunx bun@1.3.14 install`.
@@ -463,7 +471,7 @@ ni de montrer une page d'erreur quand le réseau manque.
 Deux fichiers engendrés y suffisent, et aucun ne s'écrit à la main :
 
 - **`manifest.json`** (`tools/build-seo.ts`) reprend le nom, le nom court, la couleur de thème et
-  la description d'`app.config.ts`, qui les déclarait déjà pour le natif. Ses icônes viennent de
+  la description d'`app.config.js`, qui les déclarait déjà pour le natif. Ses icônes viennent de
   `tools/build-icons.ts`, dont une *maskable* dessinée plus petite dans son carré — Android rogne
   jusqu'à la forme du thème du téléphone, et la flamme en sortait amputée.
 - **`sw.js`** (`tools/build-sw.ts`) est écrit **après** l'export, seul moment où le nom empreinté du
@@ -523,7 +531,7 @@ Trois choix méritent d'être connus avant de toucher au code :
 
 ### Application (`apps/app`)
 
-Expo SDK 58, React Native 0.88, expo-router en routes typées, NativeWind 4, `react-native-svg`,
+Expo SDK 58, React Native 0.88, expo-router en routes typées, Tailwind 4 par Uniwind, `react-native-svg`,
 MMKV, Reanimated.
 
 ```
@@ -711,7 +719,7 @@ Trois décisions à connaître avant d'y toucher :
   déclaration de collecte dans les deux fiches.
 - **À heure fixe, pas sur une inactivité constatée.** Détecter l'immobilité demanderait le
   podomètre ou les données de santé — une permission sensible, pour un gain discutable.
-- **Silencieux, sans vibration.** `VIBRATE` est refusée exprès dans `app.config.ts` : quatorze
+- **Silencieux, sans vibration.** `VIBRATE` est refusée exprès dans `app.config.js` : quatorze
   vibrations par jour font désinstaller l'application le jour même.
 
 ### D'où vient la navigation instantanée
@@ -846,13 +854,15 @@ Quatre mouvements, et un seul porte du sens :
 - **Le repli** : la carte anime sa hauteur, le chevron pivote d'un demi-tour.
 - **Les transitions d'écran**, rendues par le système et non par le fil JavaScript.
 
-Trois pièges rencontrés, et qui se reproduiront :
+Quatre pièges rencontrés, et qui se reproduiront :
 
 - **`entering` de Reanimated sort l'élément du flux sur le web** : les blocs suivants remontent et
   se superposent au titre. Les arrivées n'animent donc que l'opacité et une translation, deux
   propriétés qui ne touchent jamais à la mise en page.
-- **NativeWind ignore `className` sur un `Animated.View`** non enregistré — une carte animée perd
-  sa bordure et son fond, sans la moindre erreur. D'où `VueAnimee`, enregistrée une fois.
+- **Uniwind ignore `className` sur un `Animated.View`** — une carte animée perd sa bordure et son
+  fond, sans la moindre erreur. D'où `VueAnimee`, enveloppée une fois avec `withUniwind`.
+- **Un texte ne rétrécit pas de lui-même**, ni en natif ni sur le site. Dans une ligne `flex-row`,
+  un libellé qui peut être long porte `shrink`, sinon il pousse ses voisins hors de l'écran.
 - **`useMotionReduite` n'est pas une préférence esthétique.** Les animations d'entrée déclenchent
   des vertiges chez les personnes sensibles, et les trois systèmes exposent un réglage. Quand il est
   actif, on **supprime** le mouvement, on ne le ralentit pas : un fondu lent reste un mouvement.

@@ -2,10 +2,10 @@
  * Les contrôles de base, en React Native.
  *
  * Ils reprennent un à un ceux de `apps/web/src/components/ui/primitives.tsx`, avec les mêmes noms
- * et les mêmes classes NativeWind. Trois écarts, imposés par la plateforme et non par le goût :
+ * et les mêmes classes. Trois écarts, imposés par la plateforme et non par le goût :
  *
  * — `hover:` n'existe pas sur un écran tactile : l'état survolé devient un état pressé, rendu par
- *   `active:` que NativeWind branche sur la pression.
+ *   `active:` qu'Uniwind branche sur la pression.
  * — le texte doit être dans un `<Text>` : les composants qui portaient une classe de texte sur
  *   leur conteneur la portent désormais sur leur libellé.
  * — les largeurs en `ch` et `text-pretty` n'ont pas d'équivalent ; sur un téléphone, la colonne

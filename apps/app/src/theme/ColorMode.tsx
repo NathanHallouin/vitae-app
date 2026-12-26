@@ -2,7 +2,7 @@
  * Bascule clair / sombre.
  *
  * Même mécanique que sur le web : ce n'est pas un objet de thème passé en contexte, mais une
- * classe posée à la racine. NativeWind redéfinit alors les variables de `global.css`, et tout
+ * classe posée à la racine. Uniwind redéfinit alors les variables de `global.css`, et tout
  * l'arbre se repeint sans qu'un seul composant ne se re-rende à cause du changement.
  *
  * Contrairement au web, le choix est retenu d'un lancement à l'autre — MMKV lit de façon
@@ -14,25 +14,16 @@
  * téléphone », qui est pourtant le réglage par défaut et celui que la plupart des gens veulent.
  */
 
-import { colorScheme, useColorScheme } from 'nativewind';
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { Uniwind, useUniwind } from 'uniwind';
 import { loadTheme, type StoredTheme, saveTheme } from '@/lib/store';
-import { appliquerClasseTheme } from './classeTheme';
 import { useHydrate } from './hydrate';
 
 // Appliqué au chargement du module, avant le premier rendu : aucun éclair de thème clair.
 //
 // Le garde-fou vise l'export statique du web, qui exécute ce module dans Node : il n'y a alors ni
 // document où poser la classe, ni préférence enregistrée à lire.
-if (typeof window !== 'undefined') colorScheme.set(loadTheme());
+if (typeof window !== 'undefined') Uniwind.setTheme(loadTheme());
 
 interface ColorModeValue {
   /** ce qui est réellement à l'écran, une fois la préférence système résolue */
@@ -59,7 +50,7 @@ export function useColorMode(): ColorModeValue {
 }
 
 export default function ColorModeProvider({ children }: { children: ReactNode }) {
-  const { colorScheme: current } = useColorScheme();
+  const { theme: current } = useUniwind();
   const hydrate = useHydrate();
   // Clair au premier rendu web, quoi qu'en dise la préférence : c'est ce que le pré-rendu a livré,
   // et un premier rendu qui en diverge laisse les couleurs SVG figées en clair sur téléphone. Voir
@@ -71,15 +62,8 @@ export default function ColorModeProvider({ children }: { children: ReactNode })
   // `system` quand rien n'a été choisi, ce que le mode effectif ne peut pas dire.
   const [preference, setPreferenceState] = useState<StoredTheme>(() => loadTheme());
 
-  // Le mode **effectif**, et pas seulement celui que l'utilisateur a choisi : tant que la
-  // préférence vaut « système », NativeWind ne pose aucune classe sur le web, et les variables CSS
-  // restent claires pendant que `usePalette` sert déjà la palette sombre. Voir `classeTheme.web.ts`.
-  useEffect(() => {
-    appliquerClasseTheme(mode);
-  }, [mode]);
-
   const setPreference = useCallback((theme: StoredTheme) => {
-    colorScheme.set(theme);
+    Uniwind.setTheme(theme);
     saveTheme(theme);
     setPreferenceState(theme);
   }, []);

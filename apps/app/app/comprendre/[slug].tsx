@@ -95,7 +95,10 @@ export default function NotionPage() {
           >
             Comprendre
           </Link>
-          <Text className="font-sans text-small text-muted2"> · {notion.chapitre.titre}</Text>
+          <Text className="shrink font-sans text-small text-muted2">
+            {' '}
+            · {notion.chapitre.titre}
+          </Text>
         </View>
 
         <Overline className="mb-2">
@@ -130,7 +133,7 @@ export default function NotionPage() {
               accessibilityRole="link"
               className="flex-row items-center gap-2 self-start py-1 active:opacity-70"
             >
-              <Text className="text-base font-sans-medium text-primary-ink">
+              <Text className="shrink text-base font-sans-medium text-primary-ink">
                 Voir sur l’écran {notion.ecran.label}
               </Text>
               <Icon name="flecheDroite" size={15} color={palette.primaryInk} />
@@ -146,7 +149,7 @@ export default function NotionPage() {
                 accessibilityRole="link"
                 className="flex-row items-center gap-2 self-start py-1 active:opacity-70"
               >
-                <Text className="text-base font-sans-medium text-primary-ink">
+                <Text className="shrink text-base font-sans-medium text-primary-ink">
                   {suivante.titre}
                 </Text>
                 <Icon name="flecheDroite" size={15} color={palette.primaryInk} />

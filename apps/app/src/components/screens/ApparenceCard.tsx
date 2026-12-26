@@ -98,7 +98,7 @@ function ChoixTheme({
       <Text
         numberOfLines={1}
         className={cx(
-          'text-option font-sans-medium',
+          'shrink text-option font-sans-medium',
           selectionne ? 'text-primary-ink' : 'text-muted',
         )}
       >

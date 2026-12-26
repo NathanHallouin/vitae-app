@@ -13,12 +13,16 @@ import { CHEMIN_INTROUVABLE, SEO_INTROUVABLE } from '@/lib/introuvable';
  * Expo Router n'injecte plus rien de lui-même : `headNodes` porte les métadonnées de la route et la
  * feuille de style, `bodyNodes` le paquet JavaScript. Les oublier livre une page nue et inerte, sans
  * que l'export ne s'en plaigne.
+ *
+ * `className="light"` est le thème du pré-rendu, qui ne sait rien du visiteur : sans classe à la
+ * racine, la feuille suivrait le réglage du système pendant que les tracés SVG, écrits en clair dans
+ * le HTML, ne suivraient pas. `ColorMode.tsx` pose la bonne classe dès que le script s'exécute.
  */
 export default function Root({ children, pathname }: { children: ReactNode; pathname: string }) {
   const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
 
   return (
-    <html {...htmlAttributes} lang="fr">
+    <html {...htmlAttributes} lang="fr" className="light">
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
@@ -32,7 +36,7 @@ export default function Root({ children, pathname }: { children: ReactNode; path
 
         {/* Le site est installable : rien n'y est chargé depuis un serveur, il n'a donc aucune
             raison de rester un onglet. Le manifeste et l'icône sont engendrés par
-            `tools/build-seo.ts` et `tools/build-icons.ts` depuis `app.config.ts`.
+            `tools/build-seo.ts` et `tools/build-icons.ts` depuis `app.config.js`.
 
             iOS ignore le manifeste : c'est `apple-touch-icon` qu'il lit quand on ajoute la page à
             l'écran d'accueil, et sans elle Safari y pose une capture de la page. */}
@@ -97,7 +101,7 @@ export default function Root({ children, pathname }: { children: ReactNode; path
  * `tools/build-fonts.ts` — 254 Ko de TTF deviennent 43 Ko. Ajouter une coupe suppose de la
  * déclarer aux trois endroits, celui-ci compris.
  *
- * Une famille par graisse, et `font-weight: 400` partout : c'est la règle de `tailwind.config.js`,
+ * Une famille par graisse, et `font-weight: 400` partout : c'est la règle de `global.css`,
  * et elle vaut ici aussi. Déclarer une graisse que le style ne demande jamais inviterait le
  * navigateur à en synthétiser une, exactement ce que ce découpage cherche à éviter.
  *

@@ -118,7 +118,7 @@ export default function RecettePage() {
           <Link href="/recettes" className="text-small text-primary-ink">
             Recettes
           </Link>
-          <Text className="font-sans text-small text-muted2"> · {recette.categorie}</Text>
+          <Text className="shrink font-sans text-small text-muted2"> · {recette.categorie}</Text>
         </View>
 
         {/* Titre, description et repères d'un côté ; l'illustration de l'autre, sur grand écran

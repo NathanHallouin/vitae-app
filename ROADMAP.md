@@ -49,7 +49,7 @@ encoche et sur un Android à barre gestuelle.
 
 ### 6. Le site est installable et fonctionne hors ligne : fait
 
-`manifest.json` et ses icônes sont engendrés depuis `app.config.ts`, qui déclarait déjà le nom, le
+`manifest.json` et ses icônes sont engendrés depuis `app.config.js`, qui déclarait déjà le nom, le
 nom court, la couleur de thème et la description sans que rien ne s'en serve. Le document les lie,
 `apple-touch-icon` comprise — iOS ignore le manifeste et pose sinon une capture de la page.
 
@@ -325,10 +325,10 @@ JSON du v2 doit donc être pensé comme un futur format d'import serveur.
   fonction de migration dès la première écriture évitent de casser les historiques au premier
   changement de format.
 - **Le thème sur le web se jouait en deux moitiés qui divergeaient**, et c'est corrigé. Les
-  variables CSS dépendent d'une classe `dark` sur `<html>` que NativeWind ne posait pas tant que la
+  variables CSS dépendent d'une classe `dark` sur `<html>` que rien ne posait tant que la
   préférence valait « système » : la palette JavaScript passait en sombre, les variables restaient
   claires, et tout premier visiteur d'un système en sombre voyait une page mi-claire mi-ambre.
-  `src/theme/classeTheme.web.ts` écrit désormais le mode effectif dans le document. Le défaut ne se
+  Uniwind pose désormais la classe et rend le mode effectif, d'une seule main. Le défaut ne se
   voyait pas en lisant le code — il est apparu en ajoutant une courbe qui sortait en ambre sur fond
   clair. La vérification du jalon v1.1 avait mesuré le fond du `<body>`, posé par `+html.tsx`, et
   l'avait pris pour le thème.

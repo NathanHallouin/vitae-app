@@ -67,8 +67,8 @@ export default function Chiffre({
   return (
     <View className={cx('flex-row items-baseline gap-2', className)}>
       <Text
-        // La chasse fixe est portée par le style et non par une classe : `tabular-nums` n'a pas
-        // d'équivalent NativeWind qui tienne sur les trois plateformes.
+        // La chasse fixe est portée par le style, avec l'interligne et l'approche qui en dépendent :
+        // les trois se règlent ensemble.
         style={{ fontVariant: ['tabular-nums'], lineHeight: t.ligne, letterSpacing: -1 }}
         className={cx('font-display', t.texte, couleur)}
       >

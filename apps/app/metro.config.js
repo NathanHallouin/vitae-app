@@ -1,4 +1,4 @@
-// Metro dans un monorepo, plus la compilation des classes NativeWind.
+// Metro dans un monorepo, plus la compilation des classes par Uniwind.
 //
 // Sans `watchFolders`, une modification de `packages/core` ne déclenche aucun rechargement à chaud :
 // Metro ne surveille que le dossier du projet. Sans `nodeModulesPaths`, il ne trouve pas les
@@ -6,7 +6,7 @@
 
 const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
-const { withNativeWind } = require('nativewind/metro');
+const { withUniwindConfig } = require('uniwind/metro');
 
 const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, '../..');
@@ -22,4 +22,11 @@ config.resolver.nodeModulesPaths = [
 // dans un même paquet, c'est l'écran blanc au démarrage, sans message utile.
 config.resolver.disableHierarchicalLookup = true;
 
-module.exports = withNativeWind(config, { input: './global.css' });
+// `rem: 14` : l'unité de Tailwind, en natif seulement. Uniwind compte 16, comme un navigateur ; toute
+// la mise en page native a été réglée avec 14, la valeur de NativeWind. Sans cette ligne, chaque
+// marge et chaque écart grandit d'un septième sur téléphone, et rien ne le signale. Le site, lui,
+// reste à 16.
+module.exports = withUniwindConfig(config, {
+  cssEntryFile: './global.css',
+  polyfills: { rem: 14 },
+});

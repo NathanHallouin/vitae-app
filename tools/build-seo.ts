@@ -15,7 +15,7 @@ import { getAllRecipes } from '@vitae/content';
 import { NOTIONS, ROUTE_COURS, routeNotion } from '@vitae/core/cours';
 import { SITE_URL } from '@vitae/core/site';
 import { LIGHT } from '@vitae/core/tokens';
-import appConfig from '../apps/app/app.config';
+import appConfig from '../apps/app/app.config.js';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(RACINE, 'apps/app/public');
@@ -111,7 +111,7 @@ Sitemap: ${SITE_URL}/sitemap.xml
  * ni contenu à rafraîchir. Installée, elle s'ouvre en plein écran depuis l'écran d'accueil, sans
  * passer par un magasin ni attendre l'ouverture d'un compte développeur.
  *
- * Les valeurs viennent d'`app.config.ts`, qui les déclarait déjà pour le natif : les redéfinir ici
+ * Les valeurs viennent d'`app.config.js`, qui les déclarait déjà pour le natif : les redéfinir ici
  * garantirait qu'un jour le nom de l'icône et celui du magasin ne soient plus les mêmes.
  */
 function manifest(): string {

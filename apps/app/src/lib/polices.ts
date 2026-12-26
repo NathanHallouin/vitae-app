@@ -7,7 +7,7 @@ import { useFonts } from 'expo-font';
  * `@expo-google-fonts/space-grotesk` serait plus court d'une ligne, mais embarquerait la famille
  * entière — le piège documenté dans le README, qui avait mis 7,7 Mo dans l'export du site.
  *
- * Le nom donné à chaque coupe est celui que `tailwind.config.js` désigne : les changer ici sans
+ * Le nom donné à chaque coupe est celui que `global.css` désigne : les changer ici sans
  * les changer là ferait retomber toute l'interface sur la police système, sans erreur.
  */
 export function usePolices(): boolean {

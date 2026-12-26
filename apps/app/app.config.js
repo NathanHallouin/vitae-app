@@ -1,4 +1,4 @@
-import type { ExpoConfig } from 'expo/config';
+// @ts-check
 
 /**
  * Configuration de l'application, pour les trois plateformes.
@@ -18,12 +18,17 @@ import type { ExpoConfig } from 'expo/config';
  *   calculé sur l'appareil, rien n'est envoyé nulle part. Voir `blockedPermissions` plus bas pour
  *   le détail de ce qui est refusé et pourquoi. C'est ce qui permet de déclarer « aucune donnée
  *   collectée » chez Apple comme chez Google, la déclaration la plus simple à défendre.
+ *
+ * **En JavaScript, et c'est voulu.** Pour lire un `app.config.ts`, Expo appelle TypeScript, dont la
+ * version 7 passe par une interface de Node que Bun n'offre pas : l'export échoue avant d'avoir
+ * commencé. `@ts-check` et le type ci-dessous gardent la même vérification, sans cette dépendance.
  */
 
 const VERSION = '1.0.0';
 const BUNDLE = 'fr.metabolismedebase.app';
 
-const config: ExpoConfig = {
+/** @type {import('expo/config').ExpoConfig} */
+const config = {
   name: 'Métabolisme de base',
   slug: 'vitae-app',
   scheme: 'vitae',

@@ -130,7 +130,7 @@ Les deux dernières viennent d'`expo-notifications`. **Aucune des trois n'est cl
 Google** : il n'y a donc aucun formulaire de déclaration d'usage à remplir.
 
 Six autres, ajoutées d'office par les modules embarqués, sont explicitement retirées dans
-`app.config.ts` (`blockedPermissions`) : caméra, micro, lecture et écriture du stockage externe,
+`app.config.js` (`blockedPermissions`) : caméra, micro, lecture et écriture du stockage externe,
 affichage par-dessus les autres applications, vibreur. Aucune n'aurait été utilisée, et
 `SYSTEM_ALERT_WINDOW` en particulier aurait demandé une justification auprès de Google.
 
