@@ -1,5 +1,7 @@
-import { ScrollViewStyleReset } from 'expo-router/html';
+import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { ReactNode } from 'react';
+import { balises } from '@/components/layout/balises';
+import { CHEMIN_INTROUVABLE, SEO_INTROUVABLE } from '@/lib/introuvable';
 
 /**
  * Le document HTML qui enveloppe chaque page exportée.
@@ -7,10 +9,16 @@ import type { ReactNode } from 'react';
  * Il n'existe que sur le web et n'est rendu qu'à la compilation : rien ici n'est réévalué dans le
  * navigateur. C'est l'équivalent du `RootLayout` de Next, réduit à ce que React Native ne sait pas
  * exprimer — la langue du document, la fenêtre d'affichage, et le fond de page.
+ *
+ * Expo Router n'injecte plus rien de lui-même : `headNodes` porte les métadonnées de la route et la
+ * feuille de style, `bodyNodes` le paquet JavaScript. Les oublier livre une page nue et inerte, sans
+ * que l'export ne s'en plaigne.
  */
-export default function Root({ children }: { children: ReactNode }) {
+export default function Root({ children, pathname }: { children: ReactNode; pathname: string }) {
+  const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
+
   return (
-    <html lang="fr">
+    <html {...htmlAttributes} lang="fr">
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
@@ -68,8 +76,14 @@ export default function Root({ children }: { children: ReactNode }) {
         {/* Le fond est posé ici, hors de React : entre le premier octet de HTML et l'hydratation,
             le navigateur peindrait sinon du blanc — ce qui saute aux yeux en thème sombre. */}
         <style dangerouslySetInnerHTML={{ __html: `${POLICES}${FOND}` }} />
+        {headNodes}
+        {/* La seule page dont l'export ne résout pas les métadonnées : voir `lib/introuvable.ts`. */}
+        {pathname === CHEMIN_INTROUVABLE ? balises(SEO_INTROUVABLE) : null}
       </head>
-      <body>{children}</body>
+      <body {...bodyAttributes}>
+        {children}
+        {bodyNodes}
+      </body>
     </html>
   );
 }

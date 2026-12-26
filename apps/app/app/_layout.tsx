@@ -3,9 +3,10 @@
  *
  * Sur la navigation instantanée, trois décisions se prennent ici et ne se rattrapent pas ailleurs :
  *
- * 1. `enableFreeze` gèle les écrans qui ne sont pas à l'écran. Ils restent montés — donc leur
- *    réaffichage est immédiat — mais ne se re-rendent plus, ce qui libère le fil principal pour
- *    l'animation de transition.
+ * 1. `activityEnabled` endort les écrans enfouis sous deux autres dans la pile. Ils restent montés —
+ *    donc leur réaffichage est immédiat — mais leurs effets sont coupés, ce qui libère le fil
+ *    principal pour l'animation de transition. Celui du dessous, lui, reste éveillé : le geste de
+ *    retour le découvre avant de l'avoir choisi.
  * 2. Le splash n'est masqué qu'une fois les polices chargées. Sans cela, le premier écran s'affiche
  *    en police système puis saute quand la Space Grotesk arrive : un défaut que l'œil lit comme de
  *    la lenteur, alors même que tout est déjà là.
@@ -24,7 +25,6 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { enableFreeze } from 'react-native-screens';
 import AppHeader from '@/components/layout/AppHeader';
 import BarreSections from '@/components/layout/BarreSections';
 import EcranErreur from '@/components/screens/EcranErreur';
@@ -36,8 +36,6 @@ import { MOTION, useMotionReduite } from '@/theme/motion';
 import { usePalette } from '@/theme/palette';
 import '../global.css';
 import PleinEcran from '@/components/layout/PleinEcran';
-
-enableFreeze(true);
 
 /**
  * Ce qu'Expo Router affiche quand un écran lève pendant son rendu, à la place d'une page blanche.
@@ -67,11 +65,15 @@ function Navigation() {
     <View className="flex-1">
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <Stack
+        activityEnabled
         screenOptions={{
           // L'en-tête est porté par la pile, pas par les onglets : les recettes, l'accueil et la
           // confidentialité vivent hors des onglets, et se retrouvaient sans aucune navigation —
           // sur le site, une recette ouverte depuis un moteur de recherche était un cul-de-sac.
           header: () => <AppHeader />,
+          // Depuis Expo Router 58, l'en-tête d'iOS 26 est transparent par défaut et le contenu passe
+          // dessous. Le nôtre a un fond plein : l'écran doit commencer sous lui.
+          headerTransparent: false,
           contentStyle: { backgroundColor: palette.bg },
           /**
            * La pile native rend les transitions au niveau du système : elles ne passent pas par le

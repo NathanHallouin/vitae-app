@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import HomeIllustration from '@/components/ui/HomeIllustration';
 import Icon from '@/components/ui/Icon';
 import Overline from '@/components/ui/Overline';
@@ -17,9 +18,22 @@ import Page, { useColumns, useLarge } from '@/components/ui/Page';
 import { Button, Card } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
 import { REDIRIGE_AU_DEMARRAGE } from '@/lib/demarrage';
+import { metadonnees } from '@/lib/metadonnees';
 import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
+
+const SEO: SeoProps = {
+  title: 'Métabolisme de base : combien de calories votre corps dépense',
+  description:
+    'Calculez ce que votre corps dépense au repos et dans la journée, votre IMC, et combien manger selon votre objectif. Expliqué simplement, sans compte à créer.',
+  canonical: SITE_URL,
+};
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata() {
+  return metadonnees(SEO);
+}
 
 /**
  * Ne se déclenche qu'une fois par lancement.
@@ -74,11 +88,7 @@ export default function AccueilScreen() {
 
   return (
     <>
-      <Seo
-        title="Métabolisme de base : combien de calories votre corps dépense"
-        description="Calculez ce que votre corps dépense au repos et dans la journée, votre IMC, et combien manger selon votre objectif. Expliqué simplement, sans compte à créer."
-        canonical={SITE_URL}
-      />
+      <Seo {...SEO} />
       <Page>
         {/* Sur un écran large, l'accroche et l'illustration se partagent la largeur. Empilées,
             elles laissaient l'illustration seule au milieu d'une bande vide de 400 px de haut,

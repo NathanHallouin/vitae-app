@@ -9,14 +9,28 @@ import { SITE_URL } from '@vitae/core/site';
 import { Link } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import Icon from '@/components/ui/Icon';
 import Overline from '@/components/ui/Overline';
 import Page from '@/components/ui/Page';
 import { Button, Card, cx, ProgressBar } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
+import { metadonnees } from '@/lib/metadonnees';
 import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
+
+const SEO: SeoProps = {
+  title: 'Comprendre : seize notions sur le métabolisme, l’assiette et le mouvement',
+  description:
+    'Ce que mesure le métabolisme de base, pourquoi une fourchette plutôt qu’un chiffre, à quoi s’attendre en perdant du poids, et les deux leviers du mouvement. Seize notions courtes, lisibles d’une traite.',
+  canonical: `${SITE_URL}/comprendre`,
+};
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata() {
+  return metadonnees(SEO);
+}
 
 /**
  * Le sommaire du cours.
@@ -44,11 +58,7 @@ export default function CoursIndex() {
 
   return (
     <>
-      <Seo
-        title="Comprendre : seize notions sur le métabolisme, l’assiette et le mouvement"
-        description="Ce que mesure le métabolisme de base, pourquoi une fourchette plutôt qu’un chiffre, à quoi s’attendre en perdant du poids, et les deux leviers du mouvement. Seize notions courtes, lisibles d’une traite."
-        canonical={`${SITE_URL}/comprendre`}
-      />
+      <Seo {...SEO} />
 
       <Page>
         <Titre niveau={1} className="mb-[6px] font-display text-h1 leading-[44px] text-ink">

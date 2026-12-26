@@ -2,6 +2,7 @@ import { SITE_URL } from '@vitae/core/site';
 import { Link } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import DonneesCard from '@/components/screens/DonneesCard';
 import RappelsCard from '@/components/screens/RappelsCard';
 import Apparition from '@/components/ui/Apparition';
@@ -10,7 +11,20 @@ import Overline from '@/components/ui/Overline';
 import Page from '@/components/ui/Page';
 import PageIntro from '@/components/ui/PageIntro';
 import { Card } from '@/components/ui/primitives';
+import { metadonnees } from '@/lib/metadonnees';
 import { usePalette } from '@/theme/palette';
+
+const SEO: SeoProps = {
+  title: 'Réglages : rappels de mouvement et données',
+  description:
+    'Régler les rappels anti-sédentarité par plages horaires, sortir une copie de ses données ou tout effacer. Tout reste sur l’appareil, rien n’est envoyé nulle part.',
+  canonical: `${SITE_URL}/reglages`,
+};
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata() {
+  return metadonnees(SEO);
+}
 
 /**
  * Les réglages : ce qui se règle une fois, et qu'on vient rechercher ensuite.
@@ -36,11 +50,7 @@ import { usePalette } from '@/theme/palette';
 export default function ReglagesScreen() {
   return (
     <>
-      <Seo
-        title="Réglages : rappels de mouvement et données"
-        description="Régler les rappels anti-sédentarité par plages horaires, sortir une copie de ses données ou tout effacer. Tout reste sur l’appareil, rien n’est envoyé nulle part."
-        canonical={`${SITE_URL}/reglages`}
-      />
+      <Seo {...SEO} />
       <Page keyboardShouldPersistTaps="handled">
         <PageIntro
           title="Réglages"

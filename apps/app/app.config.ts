@@ -94,6 +94,10 @@ const config: ExpoConfig = {
         // La navigation ne fait aucun aller-retour réseau : les liens profonds pointent vers le
         // site, qui sert de version consultable sans installation.
         origin: 'https://metabolisme-de-base.fr',
+        // Un seul paquet JavaScript, et non un par route. Expo Router 58 découpe par défaut sur le
+        // web ; ici ce serait perdre sur les deux tableaux : la navigation attendrait le réseau, et
+        // le hors-ligne ne tiendrait plus, le service worker ne précachant que le paquet d'entrée.
+        asyncRoutes: { web: false },
       },
     ],
     [

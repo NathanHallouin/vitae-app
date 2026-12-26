@@ -3,8 +3,8 @@
  *
  * Il ne sert plus à naviguer — c'est `BarreSections` qui le fait, depuis la racine, et
  * `ResultTabs` pour le second niveau. Ce qu'il apporte encore, et qu'aucune pile ne donne : les
- * cinq écrans de `MOBILE_PAGES` restent **montés et gelés** d'une visite à l'autre. Passer de
- * « Manger » à « Poids » n'est alors qu'un changement de visibilité, et chaque écran retrouve sa
+ * cinq écrans de `MOBILE_PAGES` restent **montés et endormis** d'une visite à l'autre. Passer
+ * de « Manger » à « Poids » n'est alors qu'un changement de visibilité, et chaque écran retrouve sa
  * position de défilement exactement où on l'avait laissée.
  *
  * Sa barre est masquée sur toutes les largeurs : la dessiner ici la rendrait absente des routes de
@@ -24,6 +24,11 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      // Endormir plutôt que démonter : l'écran garde son état et son défilement, mais ses effets
+      // sont coupés et il ne se re-rend plus qu'en basse priorité. C'est l'`Activity` de React, qui
+      // remplace `freezeOnBlur` depuis Expo Router 58. **Un effet se rejoue donc à chaque retour**,
+      // pas seulement au premier affichage — à savoir avant d'en écrire un ici.
+      activityEnabled
       screenOptions={{
         // L'en-tête vient de la pile qui contient ces onglets : en poser un second ici l'afficherait
         // deux fois.
@@ -33,8 +38,6 @@ export default function TabsLayout() {
         // `display: 'none'` plutôt qu'un `tabBar` vide — React Navigation réserve la hauteur d'une
         // barre qui rend `null`.
         tabBarStyle: { display: 'none' },
-        // Geler plutôt que démonter : l'écran reste prêt, sans consommer de temps de calcul.
-        freezeOnBlur: true,
         sceneStyle: { backgroundColor: palette.bg },
       }}
     >

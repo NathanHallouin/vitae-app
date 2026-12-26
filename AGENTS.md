@@ -51,6 +51,11 @@ du stockage ou du routeur reçoit ce dont elle a besoin en paramètre.
 cache avec `display: 'none'`, jamais par un rendu conditionnel — sinon il disparaît du HTML livré
 aux moteurs de recherche. La CI le vérifie sur le fichier produit.
 
+**Une route déclare ses balises deux fois, à partir d'un seul objet.** `generateMetadata` remplit le
+HTML exporté, `<Seo>` prend le relais à la navigation ; les deux lisent le même `SeoProps`. Une route
+qui n'a que `<Seo>` a l'air juste dans le navigateur et sort sans titre ni canonique dans le fichier
+livré — `verifie:export` l'attrape.
+
 **Aucun test `Platform.OS` entre le web et le natif, nulle part.** Quand la différence est
 inévitable, elle passe par un fichier `.web.ts` ou `.web.tsx` que Metro choisit — c'est le cas de
 la lecture du profil au démarrage (`lib/store.ts`), de la redirection (`lib/demarrage.ts`), de

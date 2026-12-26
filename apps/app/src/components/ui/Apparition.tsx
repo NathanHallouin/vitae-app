@@ -18,9 +18,10 @@ import { delaiCascade, MOTION, useMotionReduite } from '@/theme/motion';
  * Le décalage est plafonné : sans cela, la neuvième carte arriverait une demi-seconde après la
  * première, et le rythme deviendrait de l'attente.
  *
- * Rien ne se joue au retour sur un écran, seulement au montage. Les onglets restent montés et
- * gelés, donc l'animation ne rejoue pas à chaque aller-retour — ce qui serait insupportable au
- * dixième passage.
+ * Rien ne se voit au retour sur un écran, seulement au premier affichage — une cascade rejouée
+ * serait insupportable au dixième passage. L'effet, lui, est bien relancé : un onglet quitté garde
+ * son état mais perd ses effets. Il anime alors de 1 vers 1, parce que `avancement` a survécu.
+ * Remettre cette valeur à zéro au nettoyage ferait donc rejouer l'animation à chaque visite.
  *
  * L'animation est écrite à la main plutôt qu'avec `entering` de Reanimated, et ce n'est pas un
  * choix de style. Sur le web, `entering` sort l'élément du flux le temps de l'animation : les

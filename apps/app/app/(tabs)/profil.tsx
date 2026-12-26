@@ -3,6 +3,7 @@ import { formFromProfile } from '@vitae/core/state';
 import { Link, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import ApparenceCard from '@/components/screens/ApparenceCard';
 import ProfilForm from '@/components/screens/ProfilForm';
 import Icon from '@/components/ui/Icon';
@@ -10,8 +11,21 @@ import IllustrationProfil from '@/components/ui/illustrations/IllustrationProfil
 import Overline from '@/components/ui/Overline';
 import Page, { useLarge } from '@/components/ui/Page';
 import { Card } from '@/components/ui/primitives';
+import { metadonnees } from '@/lib/metadonnees';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
+
+const SEO: SeoProps = {
+  title: 'Mon profil : les informations qui servent au calcul',
+  description:
+    'Sexe, date de naissance, taille, poids et objectif : les cinq informations dont le calcul a besoin, et rien d’autre. Elles restent sur votre appareil et ne sont envoyées nulle part.',
+  canonical: `${SITE_URL}/profil`,
+};
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata() {
+  return metadonnees(SEO);
+}
 
 /**
  * Le profil : vos informations, et les réglages.
@@ -46,11 +60,7 @@ export default function ProfilTab() {
           page sortait avec le titre du document par défaut, et un moteur n'avait rien à en dire.
           Elle vaut d'être indexée — c'est la page qui explique quelles informations l'application
           demande, et pourquoi. */}
-      <Seo
-        title="Mon profil : les informations qui servent au calcul"
-        description="Sexe, date de naissance, taille, poids et objectif : les cinq informations dont le calcul a besoin, et rien d’autre. Elles restent sur votre appareil et ne sont envoyées nulle part."
-        canonical={`${SITE_URL}/profil`}
-      />
+      <Seo {...SEO} />
       <Page contentClassName="pt-8" keyboardShouldPersistTaps="handled">
         {/* Sur grand écran, l'illustration prend la colonne que le formulaire n'occupe pas — un
           champ de saisie n'a aucune raison de s'étirer sur onze cents points. Elle est alignée en

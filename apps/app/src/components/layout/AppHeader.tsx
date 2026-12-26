@@ -21,16 +21,16 @@
 import { RESULT_PAGES, SECTIONS, sectionDe } from '@vitae/core/nav';
 import { Link, usePathname } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ResultTabs, { useTopNav } from '@/components/layout/ResultTabs';
 import { MAX_CONTENT } from '@/components/ui/Page';
 import { cx } from '@/components/ui/primitives';
+import { useMarges } from '@/lib/marges';
 import { versRoute } from '@/lib/route';
 import { usePalette } from '@/theme/palette';
 
 export default function AppHeader() {
   const palette = usePalette();
-  const insets = useSafeAreaInsets();
+  const marges = useMarges();
 
   const haut = useTopNav();
   const pathname = usePathname();
@@ -44,7 +44,7 @@ export default function AppHeader() {
       className="border-b border-divider bg-surface"
       // L'encoche est dégagée ici plutôt que par une `SafeAreaView` : l'en-tête doit garder son
       // fond plein jusqu'au bord haut de l'écran, pas commencer sous la barre d'état.
-      style={{ paddingTop: insets.top }}
+      style={{ paddingTop: marges.haut }}
     >
       {/* Le fond court jusqu'aux bords, la barre s'aligne sur la colonne de contenu : sur un
           écran large, une marque collée à l'angle et des liens à 1 400 px de là ne formaient plus

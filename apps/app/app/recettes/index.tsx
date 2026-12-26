@@ -11,6 +11,7 @@ import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import FiltresRecettes from '@/components/recette/FiltresRecettes';
 import VisuelRecette from '@/components/recette/VisuelRecette';
 import IllustrationAucuneRecette from '@/components/ui/illustrations/IllustrationAucuneRecette';
@@ -18,6 +19,19 @@ import IllustrationRecettes from '@/components/ui/illustrations/IllustrationRece
 import Page, { useColumns, useLarge } from '@/components/ui/Page';
 import { Button, Card } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
+import { metadonnees } from '@/lib/metadonnees';
+
+const SEO: SeoProps = {
+  title: 'Recettes équilibrées, avec leurs calories et leurs protéines',
+  description:
+    'Des recettes simples, avec le nombre de calories et de protéines par portion. De quoi remplir vos repères de la journée sans peser chaque aliment.',
+  canonical: `${SITE_URL}/recettes`,
+};
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata() {
+  return metadonnees(SEO);
+}
 
 /**
  * Index des recettes, avec recherche et filtres.
@@ -57,11 +71,7 @@ export default function RecettesIndex() {
 
   return (
     <>
-      <Seo
-        title="Recettes équilibrées, avec leurs calories et leurs protéines"
-        description="Des recettes simples, avec le nombre de calories et de protéines par portion. De quoi remplir vos repères de la journée sans peser chaque aliment."
-        canonical={`${SITE_URL}/recettes`}
-      />
+      <Seo {...SEO} />
 
       <Page>
         {/* Deux colonnes dès qu'il y a la place, comme l'accueil : l'illustration disparaît sous

@@ -419,29 +419,40 @@ dans la couleur du thème sombre sur une page claire.
 
 ### Les avis de sécurité sur les dépendances
 
-`bun run audit`. Relevé du 6 septembre 2026 : **quatre avis**, tous portés par des dépendances
-transitives d'Expo, aucun corrigeable sans forker la chaîne d'outils — `bun audit fix` en a déjà
-résolu deux, les quatre restants sont bloqués par les fourchettes de version de leurs parents.
+`bun run audit`. Relevé du 26 décembre 2026, après le passage à Expo 58 : **onze avis, deux élevés,
+aucun critique**, portés par trois paquets que rien ici n'importe directement.
 
 Ce qui compte n'est pas leur nombre mais **ce qui part réellement dans le paquet livré**. Vérifié
-sur l'export :
+sur l'export web, où aucun des trois ne figure :
 
-| Paquet | Avis | Atteint le paquet livré ? |
+| Paquet | Avis | Pourquoi il est là |
 |---|---|---|
-| `decode-uri-component` | déni de service par décodage exponentiel | **oui** — `expo-router` > `query-string` |
-| `image-size` | deux dénis de service (ICNS, JXL/HEIF) | non — Metro, à la compilation |
-| `uuid` | dépassement de tampon en v3/v5/v6 | non — `xcode`, génération du projet iOS |
-| `@xmldom/xmldom` | injection de fragment XML | non — écriture des plists au `prebuild` |
+| `domutils` | dénis de service sur un document démesuré | `react-native-svg` > `css-select`, pour lire des SVG contenant du CSS — les nôtres sont en JSX |
+| `css-what` | sélecteurs CSS malformés | la même chaîne |
+| `minimatch` | motifs de fichiers malveillants | `expo` > `@expo/fingerprint`, sur la machine qui compile |
 
-Le seul qui embarque, `decode-uri-component`, se déclenche sur une adresse malformée : sur une
-application sans serveur, l'adresse vient de la barre du navigateur du visiteur, et le déni de
-service est le sien. Les trois autres s'exécutent sur la machine qui compile.
+Leurs parents figent la version fautive : il n'y a rien à corriger ici avant qu'eux ne bougent.
 
-**Pas de barrière en intégration continue, et c'est un choix.** Les quatre sont figés par les
-fourchettes d'Expo : une étape bloquante rendrait la CI rouge en permanence pour des correctifs que
-le dépôt ne peut pas appliquer, et une CI rouge en permanence est une CI qu'on cesse de lire. Le
-relevé se refait à la main, et à chaque montée de version d'Expo — qui est de toute façon le seul
-moment où ces quatre-là peuvent bouger.
+**La plupart des avis viennent du lockfile, pas des paquets.** Monter les dépendances directes n'en
+laissait que 53 sur 61 ; réécrire `bun.lock` pour que les indirectes suivent a fait tomber le reste.
+
+**Pas de barrière en intégration continue, et c'est un choix.** Une étape bloquante rendrait la CI
+rouge en permanence pour des correctifs que le dépôt ne peut pas appliquer, et une CI rouge en
+permanence est une CI qu'on cesse de lire. Le relevé se refait à la main, et à chaque montée de
+version d'Expo.
+
+### Monter les versions
+
+Expo choisit, pas npm. `bun outdated` proposera toujours un React Native, un React ou un Reanimated
+plus récents : ce sont des versions que le SDK n'a pas éprouvées ensemble. `bun x expo install --check`,
+depuis `apps/app`, dit lesquelles prendre. Trois retenues, au 26 décembre 2026 :
+
+- **Tailwind 3.** La version 4 demande NativeWind 5, encore en préversion.
+- **TypeScript 6.** La 7 vérifie le dépôt sans une erreur, mais Expo s'en sert aussi pour lire
+  `app.config.ts`, par une interface de Node que Bun n'offre pas : l'export échoue sans Node.
+- **Le lockfile s'écrit avec le Bun de la CI**, celui de `ci.yml`. Un Bun 1.4 qui le crée de zéro
+  lui donne un format que le 1.3 refuse, et `--frozen-lockfile` échoue à la première étape :
+  `bunx bun@1.3.14 install`.
 
 ### Le site s'installe, et fonctionne hors ligne
 
@@ -512,7 +523,7 @@ Trois choix méritent d'être connus avant de toucher au code :
 
 ### Application (`apps/app`)
 
-Expo SDK 57, React Native 0.87, expo-router en routes typées, NativeWind 4, `react-native-svg`,
+Expo SDK 58, React Native 0.88, expo-router en routes typées, NativeWind 4, `react-native-svg`,
 MMKV, Reanimated.
 
 ```
@@ -572,7 +583,7 @@ Deux niveaux, tous deux atteignables au pouce, et aucune destination cachée. `S
 recettes et le cours sont des routes de la pile, et une barre portée par les onglets disparaissait
 dès qu'on ouvrait une fiche — laissant l'écran sans aucun chemin de retour, l'en-tête ne portant
 plus rien. Le navigateur d'onglets reste, sa barre masquée, pour ce qu'il fait de mieux : garder
-cinq écrans montés et gelés.
+cinq écrans montés.
 
 Au-dessus de `NAV_BREAKPOINT`, la barre du bas se retire et les quatre sections passent dans
 l'en-tête. L'argument qui les en chasse — le pouce — ne vaut pas sur un écran de bureau, où le bas
@@ -713,9 +724,9 @@ Ce n'est pas un réglage mais une conséquence, et chaque point compte :
 2. **MMKV lit de façon synchrone.** Le profil est disponible dès l'initialisation de l'état, donc
    l'application s'ouvre sur les chiffres et non sur un écran vide qui se remplit après coup.
    `AsyncStorage` aurait imposé un rendu vide à chaque démarrage.
-3. **Les écrans restent montés.** Les onglets ne sont jamais démontés, seulement gelés hors écran
-   (`enableFreeze`, `freezeOnBlur`) : y revenir n'est qu'un changement de visibilité, et le
-   défilement est retrouvé là où on l'avait laissé.
+3. **Les écrans restent montés.** Les onglets ne sont jamais démontés, seulement endormis hors écran
+   (`activityEnabled`) : y revenir n'est qu'un changement de visibilité, et le défilement est
+   retrouvé là où on l'avait laissé. Leurs effets, eux, sont coupés puis relancés à chaque retour.
 4. **Les transitions sont natives.** `react-native-screens` les rend au niveau du système : elles
    ne passent pas par le fil JavaScript et restent fluides même pendant un recalcul.
 5. **Les polices sont attendues avant le premier rendu**, en natif seulement. Le splash tient

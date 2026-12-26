@@ -1,9 +1,9 @@
-import { SITE_URL } from '@vitae/core/site';
 import { Link } from 'expo-router';
 import { View } from 'react-native';
 import Seo from '@/components/layout/Seo';
 import IllustrationIntrouvable from '@/components/ui/illustrations/IllustrationIntrouvable';
 import Titre from '@/components/ui/Titre';
+import { SEO_INTROUVABLE } from '@/lib/introuvable';
 
 /**
  * Atteignable seulement par un lien profond périmé — mais un lien périmé ne doit pas coincer.
@@ -23,12 +23,7 @@ import Titre from '@/components/ui/Titre';
 export default function NotFound() {
   return (
     <>
-      <Seo
-        title="Page introuvable"
-        description="Cette adresse n’existe pas ou n’existe plus. Revenir à l’accueil pour calculer son métabolisme de base."
-        canonical={`${SITE_URL}/`}
-        noindex
-      />
+      <Seo {...SEO_INTROUVABLE} />
       <View role="main" className="flex-1 items-center justify-center gap-4 bg-bg p-6">
         <View className="mb-2 w-full max-w-[300px]">
           <IllustrationIntrouvable />

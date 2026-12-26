@@ -96,8 +96,7 @@ export const RESTAURATION_ECHOUEE =
 
 /** Ce qu'une lecture peut renvoyer, pour que l'écran sache quoi dire. */
 export type Lecture =
-  | { ok: true; sauvegarde: Sauvegarde; message: string }
-  | { ok: false; message: string };
+  { ok: true; sauvegarde: Sauvegarde; message: string } | { ok: false; message: string };
 
 /**
  * Relit une sauvegarde.

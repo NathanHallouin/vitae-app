@@ -2,11 +2,11 @@ import { RESULT_PAGES, SECTIONS, sectionDe } from '@vitae/core/nav';
 import { Link, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTopNav } from '@/components/layout/ResultTabs';
 import Icon from '@/components/ui/Icon';
 import { MAX_CONTENT } from '@/components/ui/Page';
 import { cx } from '@/components/ui/primitives';
+import { useMarges } from '@/lib/marges';
 import { versRoute } from '@/lib/route';
 import { usePalette } from '@/theme/palette';
 
@@ -17,7 +17,7 @@ import { usePalette } from '@/theme/palette';
  * pas un détail : les recettes et le cours sont des routes de la pile, et une barre portée par les
  * onglets aurait disparu dès qu'on ouvre une fiche de recette — laissant l'écran sans aucun chemin
  * de retour, puisque l'en-tête ne porte plus rien. Le navigateur d'onglets reste en place pour ce
- * qu'il fait de mieux : garder cinq écrans montés et gelés, donc instantanés.
+ * qu'il fait de mieux : garder cinq écrans montés, donc instantanés.
  *
  * Au-dessus de `NAV_BREAKPOINT`, elle disparaît au profit des mêmes sections posées dans
  * l'en-tête. L'argument qui les en chasse — le haut de l'écran est hors de portée du pouce — ne
@@ -30,7 +30,7 @@ import { usePalette } from '@/theme/palette';
 export default function BarreSections() {
   const pathname = usePathname();
   const haut = useTopNav();
-  const insets = useSafeAreaInsets();
+  const marges = useMarges();
 
   const section = sectionDe(pathname);
   const dernier = useDernierChiffre(pathname);
@@ -44,7 +44,7 @@ export default function BarreSections() {
       className="border-t border-divider bg-surface"
       // Le geste de retour d'iOS et la barre de navigation d'Android passent sous la barre : sans
       // ce dégagement, la dernière entrée touchée déclencherait l'un ou l'autre.
-      style={{ paddingBottom: insets.bottom }}
+      style={{ paddingBottom: marges.bas }}
     >
       <View
         className="w-full flex-row self-center px-1"

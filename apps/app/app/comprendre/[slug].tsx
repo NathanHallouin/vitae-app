@@ -1,5 +1,6 @@
 import {
   NOTIONS,
+  type Notion,
   notionParSlug,
   notionSuivante,
   ROUTE_COURS,
@@ -10,11 +11,13 @@ import { SITE_NAME, SITE_URL } from '@vitae/core/site';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import Icon from '@/components/ui/Icon';
 import Overline from '@/components/ui/Overline';
 import Page from '@/components/ui/Page';
 import { Button, Card } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
+import { metadonnees } from '@/lib/metadonnees';
 import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
@@ -25,6 +28,20 @@ import { usePalette } from '@/theme/palette';
  */
 export function generateStaticParams(): Array<{ slug: string }> {
   return NOTIONS.map((n) => ({ slug: n.slug }));
+}
+
+function seoDe(notion: Notion): SeoProps {
+  return {
+    title: `${notion.titre} · ${SITE_NAME}`,
+    description: notion.resume,
+    canonical: `${SITE_URL}${routeNotion(notion.slug)}`,
+  };
+}
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata(_requete: unknown, { slug }: Record<string, string | string[]>) {
+  const notion = notionParSlug(String(slug));
+  return notion ? metadonnees(seoDe(notion)) : null;
 }
 
 /**
@@ -64,11 +81,7 @@ export default function NotionPage() {
 
   return (
     <>
-      <Seo
-        title={`${notion.titre} · ${SITE_NAME}`}
-        description={notion.resume}
-        canonical={`${SITE_URL}${routeNotion(notion.slug)}`}
-      />
+      <Seo {...seoDe(notion)} />
 
       <Page>
         {/* Le fil d'Ariane nomme le chapitre plutôt que le cours : c'est lui qui donne son sens à

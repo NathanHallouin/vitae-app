@@ -4,9 +4,22 @@ import { SITE_URL } from '@vitae/core/site';
 
 import { Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import IllustrationConfidentialite from '@/components/ui/illustrations/IllustrationConfidentialite';
 import Page, { useLarge } from '@/components/ui/Page';
 import Titre from '@/components/ui/Titre';
+import { metadonnees } from '@/lib/metadonnees';
+
+const SEO: SeoProps = {
+  title: 'Confidentialité : aucune donnée collectée',
+  description: CONFIDENTIALITE_RESUME,
+  canonical: `${SITE_URL}/confidentialite`,
+};
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata() {
+  return metadonnees(SEO);
+}
 
 /**
  * La politique de confidentialité.
@@ -21,11 +34,7 @@ export default function ConfidentialitePage() {
 
   return (
     <>
-      <Seo
-        title="Confidentialité : aucune donnée collectée"
-        description={CONFIDENTIALITE_RESUME}
-        canonical={`${SITE_URL}/confidentialite`}
-      />
+      <Seo {...SEO} />
 
       <Page>
         {/* L'image ne montre ni cadenas ni bouclier : rien ne part, il n'y a donc rien à

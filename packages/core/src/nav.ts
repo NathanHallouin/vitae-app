@@ -36,7 +36,7 @@ export const RESULT_PAGES: NavPage[] = [
 ];
 
 /**
- * Les écrans qui restent montés et gelés d'une visite à l'autre.
+ * Les écrans qui restent montés et endormis d'une visite à l'autre.
  *
  * Ce ne sont plus les destinations de la barre du bas — celle-ci porte désormais quatre
  * **sections** (voir `SECTIONS`) — mais les cinq écrans qu'un navigateur d'onglets garde en

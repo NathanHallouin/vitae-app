@@ -5,11 +5,12 @@ import { cx } from './primitives';
 /**
  * Les propriétés clavier, que `react-native-web` transmet au DOM.
  *
- * Les types de React Native ne les déclarent pas — il n'y a pas de clavier sur un téléphone — mais
- * la version web du `Pressable` les passe telles quelles à l'élément rendu. Le transtypage est
- * cantonné à ce fichier, qui n'est de toute façon compilé que pour le web.
+ * React Native déclare bien un `onKeyDown`, mais le sien : la touche y est dans `nativeEvent`, alors
+ * que la version web du `Pressable` transmet l'évènement du DOM, où elle est à la racine. D'où le
+ * `Omit`, sans lequel les deux signatures se superposeraient. Le transtypage est cantonné à ce
+ * fichier, qui n'est de toute façon compilé que pour le web.
  */
-type PropsClavier = PressableProps & {
+type PropsClavier = Omit<PressableProps, 'onKeyDown' | 'tabIndex'> & {
   tabIndex?: number;
   onKeyDown?: (e: { key: string; preventDefault: () => void }) => void;
 };

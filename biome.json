@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.7/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -13,6 +13,11 @@
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 100
+  },
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
   },
   "javascript": {
     "formatter": {
@@ -28,7 +33,13 @@
     "rules": {
       "preset": "recommended",
       "correctness": {
-        "useExhaustiveDependencies": "error"
+        "useExhaustiveDependencies": "error",
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": {
+            "skip": ["Button", "FieldLabel", "Hero", "Link", "Overline", "Titre"]
+          }
+        }
       },
       "style": {
         "useConst": "error",
@@ -60,7 +71,7 @@
       }
     },
     {
-      "includes": ["apps/app/app/+html.tsx"],
+      "includes": ["apps/app/app/+html.tsx", "apps/app/src/components/layout/Seo.web.tsx"],
       "linter": {
         "rules": {
           "security": {

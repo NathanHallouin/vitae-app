@@ -6,15 +6,18 @@ import {
   getRecipe,
   getRecipeSlugs,
   photoDe,
+  type Recipe,
 } from '@vitae/content';
 import { SITE_NAME, SITE_URL } from '@vitae/core/site';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
+import type { SeoProps } from '@/components/layout/SeoProps';
 import RecetteAtelier, { GarderEcranAllume } from '@/components/recette/RecetteAtelier';
 import VisuelRecette from '@/components/recette/VisuelRecette';
 import Page, { useLarge } from '@/components/ui/Page';
 import Titre from '@/components/ui/Titre';
+import { metadonnees } from '@/lib/metadonnees';
 
 /**
  * Toutes les recettes sont connues à la compilation : l'export web produit un fichier HTML par
@@ -22,6 +25,63 @@ import Titre from '@/components/ui/Titre';
  */
 export function generateStaticParams(): Array<{ slug: string }> {
   return getRecipeSlugs().map((slug) => ({ slug }));
+}
+
+/**
+ * Données structurées schema.org `Recipe`.
+ *
+ * C'est le levier SEO principal d'un site de recettes : c'est lui qui déclenche les résultats
+ * enrichis (photo, durée, calories) plutôt qu'un simple lien bleu. Les champs viennent du
+ * frontmatter et des étapes du Markdown, donc la page et le balisage ne peuvent pas diverger.
+ */
+function donneesStructurees(recette: Recipe): Record<string, unknown> {
+  const photo = photoDe(recette.slug);
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Recipe',
+    name: recette.titre,
+    description: recette.description,
+    datePublished: recette.publiee,
+    author: { '@type': 'Organization', name: SITE_NAME },
+    // Google en fait un critère de résultat enrichi : sans image, la fiche ne peut pas prétendre
+    // à la vignette. On n'annonce que ce qui existe — une adresse en 404 vaut moins que rien.
+    ...(photo ? { image: [`${SITE_URL}${adressePhoto(photo.slug, 1600, 'webp')}`] } : {}),
+    recipeCategory: recette.categorie,
+    recipeCuisine: 'Française',
+    prepTime: dureeISO(recette.preparation),
+    cookTime: dureeISO(recette.cuisson),
+    totalTime: dureeISO(dureeTotale(recette)),
+    recipeYield: `${recette.portions} portion${recette.portions > 1 ? 's' : ''}`,
+    recipeIngredient: recette.ingredients,
+    recipeInstructions: recette.etapes.map((texte, i) => ({
+      '@type': 'HowToStep',
+      position: i + 1,
+      text: texte,
+    })),
+    nutrition: {
+      '@type': 'NutritionInformation',
+      servingSize: '1 portion',
+      calories: `${recette.kcal} kcal`,
+      proteinContent: `${recette.proteines} g`,
+    },
+  };
+}
+
+function seoDe(recette: Recipe): SeoProps {
+  return {
+    title: `${recette.titre} : ${recette.kcal} kcal et ${recette.proteines} g de protéines`,
+    description: recette.description,
+    canonical: `${SITE_URL}/recettes/${recette.slug}`,
+    image: `${SITE_URL}/og/${recette.slug}.png`,
+    jsonLd: donneesStructurees(recette),
+  };
+}
+
+/** Lu par l'export statique ; voir `lib/metadonnees.ts`. */
+export function generateMetadata(_requete: unknown, { slug }: Record<string, string | string[]>) {
+  const recette = getRecipe(String(slug));
+  return recette ? metadonnees(seoDe(recette)) : null;
 }
 
 export default function RecettePage() {
@@ -41,46 +101,6 @@ export default function RecettePage() {
   }
 
   const total = dureeTotale(recette);
-  const url = `${SITE_URL}/recettes/${recette.slug}`;
-  const photo = photoDe(recette.slug);
-
-  /**
-   * Données structurées schema.org `Recipe`.
-   *
-   * C'est le levier SEO principal d'un site de recettes : c'est lui qui déclenche les résultats
-   * enrichis (photo, durée, calories) plutôt qu'un simple lien bleu. Les champs viennent du
-   * frontmatter et des étapes du Markdown, donc la page et le balisage ne peuvent pas diverger.
-   */
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Recipe',
-    name: recette.titre,
-    description: recette.description,
-    datePublished: recette.publiee,
-    author: { '@type': 'Organization', name: SITE_NAME },
-    // Google en fait un critère de résultat enrichi : sans image, la fiche ne peut pas prétendre
-    // à la vignette. On n'annonce que ce qui existe — une adresse en 404 vaut moins que rien.
-    ...(photo ? { image: [`${SITE_URL}${adressePhoto(photo.slug, 1600, 'webp')}`] } : {}),
-    recipeCategory: recette.categorie,
-    recipeCuisine: 'Française',
-    prepTime: dureeISO(recette.preparation),
-    cookTime: dureeISO(recette.cuisson),
-    totalTime: dureeISO(total),
-    recipeYield: `${recette.portions} portion${recette.portions > 1 ? 's' : ''}`,
-    recipeIngredient: recette.ingredients,
-    recipeInstructions: recette.etapes.map((texte, i) => ({
-      '@type': 'HowToStep',
-      position: i + 1,
-      text: texte,
-    })),
-    nutrition: {
-      '@type': 'NutritionInformation',
-      servingSize: '1 portion',
-      calories: `${recette.kcal} kcal`,
-      proteinContent: `${recette.proteines} g`,
-    },
-  };
-
   const reperes = [
     { t: 'Préparation', v: `${recette.preparation} min` },
     { t: 'Cuisson', v: `${recette.cuisson} min` },
@@ -90,13 +110,7 @@ export default function RecettePage() {
 
   return (
     <>
-      <Seo
-        title={`${recette.titre} : ${recette.kcal} kcal et ${recette.proteines} g de protéines`}
-        description={recette.description}
-        canonical={url}
-        image={`${SITE_URL}/og/${recette.slug}.png`}
-        jsonLd={jsonLd}
-      />
+      <Seo {...seoDe(recette)} />
       <GarderEcranAllume />
 
       <Page>
