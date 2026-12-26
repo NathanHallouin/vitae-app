@@ -25,6 +25,18 @@
  */
 
 const VERSION = '1.0.0';
+
+/**
+ * Le numéro de build d'Android, déduit de la version : 1.2.3 donne 10203.
+ *
+ * Android refuse d'installer par-dessus une application un paquet dont le numéro n'est pas
+ * strictement plus grand. Pour les magasins, EAS tient ce numéro de son côté et écrase celui-ci.
+ * Pour l'APK publié sur GitHub (`.github/workflows/release.yml`), personne ne le tient : le déduire
+ * de `VERSION` fait qu'une version qui monte donne toujours un paquet installable, sans second
+ * nombre à penser à changer. La contrepartie : mineure et correctif ne dépassent pas 99.
+ */
+const [MAJEURE = 0, MINEURE = 0, CORRECTIF = 0] = VERSION.split('.').map(Number);
+const NUMERO_DE_BUILD = MAJEURE * 10000 + MINEURE * 100 + CORRECTIF;
 const BUNDLE = 'fr.metabolismedebase.app';
 
 /** @type {import('expo/config').ExpoConfig} */
@@ -56,6 +68,7 @@ const config = {
 
   android: {
     package: BUNDLE,
+    versionCode: NUMERO_DE_BUILD,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#1f3d2b',
