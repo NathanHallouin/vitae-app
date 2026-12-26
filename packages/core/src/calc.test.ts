@@ -2,7 +2,7 @@
  * Ce que ce fichier protège : que les chiffres affichés soient ceux que les formules donnent.
  *
  * Les attentes ne sont **pas** écrites ici. Elles vivent dans `calc.reference.ts`, redérivées à la
- * main depuis `README.md`, arithmétique à l'appui. La raison est celle qui vaut sur tout projet où
+ * main depuis `docs/calculs.md`, arithmétique à l'appui. La raison est celle qui vaut sur tout projet où
  * le code et ses tests sont écrits par le même auteur, dans le même mouvement : sans source
  * indépendante, ajuster un nombre attendu pour faire passer un test est indiscernable de corriger
  * une erreur, et rien ne dit lequel des deux vient d'arriver.

@@ -95,7 +95,7 @@ function Pastille({
           style={{ fontVariant: ['tabular-nums'] }}
           className={cx(
             'text-caption font-sans-bold',
-            ouvert ? 'text-hero-text' : 'text-primary-ink',
+            ouvert ? 'text-on-primary' : 'text-primary-ink',
           )}
         >
           {numero}

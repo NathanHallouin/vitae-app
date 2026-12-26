@@ -1,12 +1,8 @@
-import { BOUGER_EXPLAINER } from '@vitae/core/explainers';
 import { SITE_URL } from '@vitae/core/site';
-import ResultScreen from '@/components/layout/ResultScreen';
+import PageDetail from '@/components/layout/PageDetail';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
 import BougerScreen from '@/components/screens/BougerScreen';
-import SuiteEcran from '@/components/screens/SuiteEcran';
-import RunningDoodle from '@/components/ui/doodles/RunningDoodle';
-import PageIntro from '@/components/ui/PageIntro';
 import { metadonnees } from '@/lib/metadonnees';
 
 const SEO: SeoProps = {
@@ -25,15 +21,12 @@ export default function Page() {
   return (
     <>
       <Seo {...SEO} />
-      <ResultScreen>
-        <PageIntro
-          title="Bouger"
-          lead="Tout ne doit pas venir de l’assiette. Deux leviers, à ne pas confondre : ce que vous bougez dans la journée, et vos séances, sans salle ni matériel."
-          illustration={<RunningDoodle />}
-        />
+      <PageDetail
+        titre="Bouger"
+        lead="Tout ne doit pas venir de l’assiette. Deux leviers, à ne pas confondre : ce que vous bougez dans la journée, et vos séances, sans salle ni matériel."
+      >
         <BougerScreen />
-        <SuiteEcran data={BOUGER_EXPLAINER} />
-      </ResultScreen>
+      </PageDetail>
     </>
   );
 }

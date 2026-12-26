@@ -36,7 +36,7 @@ const config = {
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
-  primaryColor: '#084684',
+  primaryColor: '#1f3d2b',
   // Le français est la seule langue de l'interface : l'annoncer évite qu'iOS ne présente la fiche
   // comme une application anglaise mal traduite.
   locales: {},
@@ -58,7 +58,7 @@ const config = {
     package: BUNDLE,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
-      backgroundColor: '#084684',
+      backgroundColor: '#1f3d2b',
     },
     // Liste vide et non absente : Expo n'ajoute alors aucune permission facultative.
     permissions: [],
@@ -111,18 +111,18 @@ const config = {
         image: './assets/splash-icon.png',
         imageWidth: 160,
         resizeMode: 'contain',
-        backgroundColor: '#fbf7f2',
-        dark: { backgroundColor: '#16120e' },
+        backgroundColor: '#fbf3e4',
+        dark: { backgroundColor: '#111812' },
       },
     ],
     [
       'expo-notifications',
       {
         // L'icône de notification d'Android doit être monochrome sur fond transparent : le système
-        // n'en garde que la silhouette. Le calque avant de l'icône adaptative remplit exactement
-        // cette condition.
-        icon: './assets/adaptive-icon.png',
-        color: '#084684',
+        // n'en garde que la silhouette. Le calque avant de l'icône adaptative porte un disque
+        // plein, dont la silhouette serait un rond muet — d'où une image à part, la flamme seule.
+        icon: './assets/notification-icon.png',
+        color: '#1f3d2b',
         // Ni son ni vibration : voir `blockedPermissions` ci-dessus.
         sounds: [],
       },
@@ -148,7 +148,7 @@ const config = {
     output: 'static',
     favicon: './assets/favicon.png',
     lang: 'fr',
-    themeColor: '#084684',
+    themeColor: '#fbf3e4',
     name: 'Métabolisme de base',
     shortName: 'Métabolisme',
     description:

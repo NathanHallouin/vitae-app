@@ -4,8 +4,8 @@ import { dec, kcal } from '@vitae/core/format';
 import type { FormState } from '@vitae/core/state';
 import { Text } from 'react-native';
 import { Ligne, Lignes } from '@/components/ui/Ligne';
-import Overline from '@/components/ui/Overline';
 import { Card } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 
 /**
  * Les chiffres se recalculent à chaque frappe.
@@ -48,9 +48,7 @@ export default function LivePreview({ form, age }: { form: FormState; age: numbe
       accessibilityLiveRegion="polite"
       className="mt-4 border-transparent bg-surface2 px-4 py-4"
     >
-      <Overline niveau={2} className="mb-2">
-        Déjà calculé
-      </Overline>
+      <TitreCarte className="mb-2">Déjà calculé</TitreCarte>
       <Lignes>
         {rows.map((row) => (
           <Ligne key={row.label} label={row.label} valeur={row.value} suffixe={row.suffixe} />

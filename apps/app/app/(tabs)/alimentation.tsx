@@ -1,12 +1,8 @@
-import { ALIMENTATION_EXPLAINER } from '@vitae/core/explainers';
 import { SITE_URL } from '@vitae/core/site';
-import ResultScreen from '@/components/layout/ResultScreen';
+import PageDetail from '@/components/layout/PageDetail';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
 import AlimentationScreen from '@/components/screens/AlimentationScreen';
-import SuiteEcran from '@/components/screens/SuiteEcran';
-import PlantDoodle from '@/components/ui/doodles/PlantDoodle';
-import PageIntro from '@/components/ui/PageIntro';
 import { metadonnees } from '@/lib/metadonnees';
 
 const SEO: SeoProps = {
@@ -25,15 +21,12 @@ export default function Page() {
   return (
     <>
       <Seo {...SEO} />
-      <ResultScreen>
-        <PageIntro
-          title="Ce que je mange"
-          lead="Combien manger chaque jour pour aller dans le sens de votre objectif, et comment répartir ces calories."
-          illustration={<PlantDoodle />}
-        />
+      <PageDetail
+        titre="Manger"
+        lead="Combien manger chaque jour pour aller dans le sens de votre objectif, et comment répartir ces calories."
+      >
         <AlimentationScreen />
-        <SuiteEcran data={ALIMENTATION_EXPLAINER} />
-      </ResultScreen>
+      </PageDetail>
     </>
   );
 }

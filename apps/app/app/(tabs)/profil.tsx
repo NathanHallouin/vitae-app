@@ -1,3 +1,4 @@
+import { ROUTE_JOUR } from '@vitae/core/nav';
 import { SITE_URL } from '@vitae/core/site';
 import { formFromProfile } from '@vitae/core/state';
 import { Link, useRouter } from 'expo-router';
@@ -8,9 +9,9 @@ import ApparenceCard from '@/components/screens/ApparenceCard';
 import ProfilForm from '@/components/screens/ProfilForm';
 import Icon from '@/components/ui/Icon';
 import IllustrationProfil from '@/components/ui/illustrations/IllustrationProfil';
-import Overline from '@/components/ui/Overline';
 import Page, { useLarge } from '@/components/ui/Page';
 import { Card } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { metadonnees } from '@/lib/metadonnees';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
@@ -31,10 +32,8 @@ export function generateMetadata() {
  * Le profil : vos informations, et les réglages.
  *
  * C'est la quatrième section de l'application, et la seule qui parle de vous plutôt que de vos
- * chiffres. Elle a récupéré ce que l'en-tête portait avant qu'il ne soit vidé — l'apparence
- * d'abord, puisque c'est le réglage qu'on change le plus souvent, et le chemin vers les réglages
- * plus rares. Un réglage se cherche là où l'on cherche les réglages ; sur un téléphone, ce n'est
- * pas en haut de l'écran, hors de portée du pouce.
+ * chiffres. Elle porte aussi l'apparence — le réglage qu'on change le plus souvent — et le chemin
+ * vers les réglages plus rares : un réglage se cherche là où l'on cherche les réglages.
  *
  * Ce que l'écran garde en tête, malgré tout : le formulaire. Poids, taille, âge et objectif ne
  * sont pas des préférences, ce sont les données du calcul — et c'est pour les corriger qu'on vient
@@ -61,7 +60,7 @@ export default function ProfilTab() {
           Elle vaut d'être indexée — c'est la page qui explique quelles informations l'application
           demande, et pourquoi. */}
       <Seo {...SEO} />
-      <Page contentClassName="pt-8" keyboardShouldPersistTaps="handled">
+      <Page keyboardShouldPersistTaps="handled">
         {/* Sur grand écran, l'illustration prend la colonne que le formulaire n'occupe pas — un
           champ de saisie n'a aucune raison de s'étirer sur onze cents points. Elle est alignée en
           haut : suivre le formulaire qui s'allonge la ferait glisser hors de vue. */}
@@ -74,9 +73,9 @@ export default function ProfilTab() {
               hasProfile={Boolean(profile)}
               onSubmit={(input) => {
                 save(input);
-                router.navigate('/metabolisme');
+                router.navigate(ROUTE_JOUR);
               }}
-              onCancel={() => router.navigate(profile ? '/metabolisme' : '/')}
+              onCancel={() => router.navigate(profile ? ROUTE_JOUR : '/')}
               onReset={() => {
                 reset();
                 router.navigate('/');
@@ -136,14 +135,12 @@ function LienReglage({
   return (
     <Link href={href} asChild>
       <Pressable accessibilityRole="link" className="active:opacity-70">
-        <Card className="flex-row items-center gap-4 px-[18px] py-4">
-          <View className="size-10 flex-none items-center justify-center rounded-full bg-primary-tint">
+        <Card className="flex-row items-center gap-4 px-5 py-4">
+          <View className="size-10 flex-none items-center justify-center rounded-full bg-surface2">
             <Icon name={icone} size={20} color={palette.primaryInk} />
           </View>
           <View className="min-w-0 flex-1">
-            <Overline niveau={2} className="mb-1">
-              {titre}
-            </Overline>
+            <TitreCarte className="mb-1">{titre}</TitreCarte>
             <Text className="font-sans text-base leading-[22px] text-muted">{texte}</Text>
           </View>
           <Icon name="flecheDroite" size={16} color={palette.muted2} />

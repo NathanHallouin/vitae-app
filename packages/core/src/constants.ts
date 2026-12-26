@@ -414,11 +414,11 @@ export const STEP_TITLES = ['Vous êtes', 'Vos mesures', 'Vous bougez', 'Votre o
 /**
  * Ce que dit l'écran quand aucun profil n'est enregistré.
  *
- * C'est le seul état vide de l'application, et il est le même sur les quatre écrans de résultats :
- * `quoi` seul change, et vient de l'écran. Les trois autres phrases vivent ici plutôt que dans le
+ * C'est l'état vide des quatre pages de détail, le même sur chacune : `quoi` seul change, et vient
+ * de la page. Celui d'« Aujourd'hui » vit dans `jour.ts`, avec le reste de sa copie. Les trois autres phrases vivent ici plutôt que dans le
  * composant, comme toute copie d'interface — c'est ce qui les rend corrigeables à un endroit.
  *
- * `surtitre` et `valeur` sont ce que porte le cadran vide. Un tiret plutôt qu'un zéro : zéro est
+ * `surtitre` et `valeur` sont ce que porte le bloc de réponse vide. Un tiret plutôt qu'un zéro : zéro est
  * une valeur, et celle-là serait fausse.
  */
 export const ETAT_VIDE = {
@@ -430,7 +430,7 @@ export const ETAT_VIDE = {
   suite:
     'demande quatre réponses. Rien n’est envoyé nulle part, et vous pouvez tout effacer d’un bouton.',
   /**
-   * Ce que chaque écran de résultats n'a pas pu calculer.
+   * Ce que chaque page de détail n'a pas pu calculer.
    *
    * Des groupes nominaux, et non des phrases : ils sont suivis de `suite`, et « Combien manger
    * chaque jour demande quatre réponses » ne se dit pas. C'est aussi ce qui permet de les relire

@@ -1,12 +1,8 @@
-import { METABOLISME_EXPLAINER } from '@vitae/core/explainers';
 import { SITE_URL } from '@vitae/core/site';
-import ResultScreen from '@/components/layout/ResultScreen';
+import PageDetail from '@/components/layout/PageDetail';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
 import MetabolismeScreen from '@/components/screens/MetabolismeScreen';
-import SuiteEcran from '@/components/screens/SuiteEcran';
-import MeditatingDoodle from '@/components/ui/doodles/MeditatingDoodle';
-import PageIntro from '@/components/ui/PageIntro';
 import { metadonnees } from '@/lib/metadonnees';
 
 const SEO: SeoProps = {
@@ -25,15 +21,12 @@ export default function Page() {
   return (
     <>
       <Seo {...SEO} />
-      <ResultScreen>
-        <PageIntro
-          title="Mon métabolisme"
-          lead="Ce que votre corps dépense sur une journée complète, et d’où vient cette dépense."
-          illustration={<MeditatingDoodle />}
-        />
+      <PageDetail
+        titre="D’où viennent mes chiffres"
+        lead="Ce que votre corps dépense sur une journée complète, et d’où vient cette dépense."
+      >
         <MetabolismeScreen />
-        <SuiteEcran data={METABOLISME_EXPLAINER} />
-      </ResultScreen>
+      </PageDetail>
     </>
   );
 }

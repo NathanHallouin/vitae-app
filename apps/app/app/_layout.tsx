@@ -8,7 +8,7 @@
  *    principal pour l'animation de transition. Celui du dessous, lui, reste éveillé : le geste de
  *    retour le découvre avant de l'avoir choisi.
  * 2. Le splash n'est masqué qu'une fois les polices chargées. Sans cela, le premier écran s'affiche
- *    en police système puis saute quand la Space Grotesk arrive : un défaut que l'œil lit comme de
+ *    en police système puis saute quand la Bricolage Grotesque arrive : un défaut que l'œil lit comme de
  *    la lenteur, alors même que tout est déjà là.
  * 3. Les fournisseurs de contexte sont au-dessus de la pile, jamais dans un écran. Un fournisseur
  *    posé dans un écran se démonterait à chaque navigation, et le profil serait relu à chaque fois.
@@ -16,7 +16,7 @@
  * La barre des sections est posée **ici**, à côté de la pile et non dedans. C'est ce qui la rend
  * permanente : portée par le navigateur d'onglets, elle disparaissait dès qu'on ouvrait une fiche
  * de recette ou une notion — deux routes de la pile — et l'écran se retrouvait sans aucun chemin
- * de retour, l'en-tête ne portant plus que la marque.
+ * de retour.
  */
 
 import { Stack } from 'expo-router';
@@ -28,6 +28,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AppHeader from '@/components/layout/AppHeader';
 import BarreSections from '@/components/layout/BarreSections';
 import EcranErreur from '@/components/screens/EcranErreur';
+import { useNavEnHaut } from '@/lib/largeur';
 import { usePolices } from '@/lib/polices';
 import { relacher, retenir } from '@/lib/splash';
 import ProfileProvider from '@/state/ProfileProvider';
@@ -60,9 +61,10 @@ function Navigation() {
   const palette = usePalette();
   const { mode } = useColorMode();
   const reduite = useMotionReduite();
+  const haut = useNavEnHaut();
 
   return (
-    <View className="flex-1">
+    <View className="flex-1 bg-bg">
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <Stack
         activityEnabled
@@ -70,6 +72,9 @@ function Navigation() {
           // L'en-tête est porté par la pile, pas par les onglets : les recettes, l'accueil et la
           // confidentialité vivent hors des onglets, et se retrouvaient sans aucune navigation —
           // sur le site, une recette ouverte depuis un moteur de recherche était un cul-de-sac.
+          // Il n'existe que sur écran large : `headerShown` suit le même seuil que lui, sans quoi
+          // la pile réserverait sur un téléphone la place d'un en-tête qui ne rend rien.
+          headerShown: haut,
           header: () => <AppHeader />,
           // Depuis Expo Router 58, l'en-tête d'iOS 26 est transparent par défaut et le contenu passe
           // dessous. Le nôtre a un fond plein : l'écran doit commencer sous lui.
@@ -107,7 +112,7 @@ export default function RootLayout() {
    * En natif seulement, l'arbre attend les polices.
    *
    * Le splash tient l'écran pendant ce temps : il n'y a donc pas d'écran blanc, et pas non plus de
-   * saut de police quand la Space Grotesk arrive après coup — un défaut que l'œil lit comme de la
+   * saut de police quand la Bricolage Grotesque arrive après coup — un défaut que l'œil lit comme de la
    * lenteur alors que tout est déjà là.
    *
    * Sur le web, `usePolices` rend `true` sans rien charger : les coupes sont déclarées en

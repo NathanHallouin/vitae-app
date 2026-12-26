@@ -1,6 +1,9 @@
 import { Children, type ReactNode } from 'react';
 import { ScrollView, type ScrollViewProps, useWindowDimensions, View } from 'react-native';
+import { useNavEnHaut } from '@/lib/largeur';
+import { useMarges } from '@/lib/marges';
 import { cx } from './primitives';
+import Soleil from './Soleil';
 
 /**
  * Largeur maximale du contenu, en points.
@@ -13,7 +16,7 @@ import { cx } from './primitives';
  */
 export const MAX_CONTENT = 1120;
 
-/** Seuil « grand écran », repris de `PageIntro` : au-delà, il y a la place pour deux colonnes. */
+/** Seuil « grand écran » : au-delà, il y a la place pour deux colonnes. */
 export const LARGE_WIDTH = 768;
 
 export function useLarge(): boolean {
@@ -35,18 +38,31 @@ export function useColumns(max = 3): number {
  * Le rembourrage reste sur le conteneur de défilement, qui occupe toute la largeur ; c'est la vue
  * intérieure qui est bornée et centrée. Sur un téléphone les deux se confondent, sur un écran large
  * le fond continue jusqu'aux bords pendant que le texte garde une mesure lisible.
+ *
+ * Sur un téléphone il n'y a pas d'en-tête (voir `AppHeader`) : c'est donc ce cadre qui dégage
+ * l'encoche, par une cale de la hauteur que le système annonce. Une cale et non un rembourrage :
+ * sur le web la mesure est une expression CSS, `env(safe-area-inset-top)`, qui ne s'additionne pas
+ * à un nombre.
+ *
+ * `soleil` pose le disque de l'identité dans le coin de l'écran — réservé aux écrans d'arrivée.
  */
 export default function Page({
   children,
   contentClassName,
+  soleil = false,
   ...rest
-}: { children: ReactNode; contentClassName?: string } & ScrollViewProps) {
+}: { children: ReactNode; contentClassName?: string; soleil?: boolean } & ScrollViewProps) {
+  const haut = useNavEnHaut();
+  const marges = useMarges();
+
   return (
     <ScrollView
       className="flex-1 bg-bg"
-      contentContainerClassName={cx('px-4 pt-6 pb-16', contentClassName)}
+      contentContainerClassName={cx('px-4 pt-5 pb-12', contentClassName)}
       {...rest}
     >
+      {soleil ? <Soleil max={haut ? 320 : 280} /> : null}
+      {haut ? null : <View style={{ height: marges.haut }} />}
       {/* `main` sort un `<main>` : le contenu de l'écran, par opposition à l'en-tête et aux barres
           de navigation qui l'encadrent. C'est ce que vise le lien d'évitement d'un navigateur, et
           ce qu'un lecteur d'écran atteint d'un geste.

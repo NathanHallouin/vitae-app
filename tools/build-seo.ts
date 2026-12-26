@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getAllRecipes } from '@vitae/content';
 import { NOTIONS, ROUTE_COURS, routeNotion } from '@vitae/core/cours';
+import { PAGES_DETAIL, ROUTE_JOUR } from '@vitae/core/nav';
 import { SITE_URL } from '@vitae/core/site';
 import { LIGHT } from '@vitae/core/tokens';
 import appConfig from '../apps/app/app.config.js';
@@ -44,9 +45,9 @@ function entrees(): Entree[] {
     ...NOTIONS.map(
       (n): Entree => ({ chemin: routeNotion(n.slug), frequence: 'yearly', priorite: 0.7 }),
     ),
-    ...['metabolisme', 'alimentation', 'poids', 'bouger'].map(
-      (r): Entree => ({ chemin: `/${r}`, frequence: 'monthly', priorite: 0.7 }),
-    ),
+    // Les quatre pages de détail, lues du plan de navigation. « Aujourd'hui » n'y est pas : elle
+    // est en `noindex`, n'ayant de contenu que pour qui a un profil sur son appareil.
+    ...PAGES_DETAIL.map((p): Entree => ({ chemin: p.href, frequence: 'monthly', priorite: 0.7 })),
     { chemin: '/profil', frequence: 'yearly', priorite: 0.5 },
     // Les réglages sont surtout une page d'application ; ce qu'elle a d'indexable tient en une
     // phrase — les rappels, le thème, et le fait que rien ne sort de l'appareil.
@@ -124,9 +125,10 @@ function manifest(): string {
       short_name: web.shortName,
       description: web.description,
       lang: web.lang,
-      // `/` et non `/metabolisme` : à la première ouverture il n'y a pas encore de profil, et
-      // l'accueil sait déjà proposer les résultats à qui en a un.
-      start_url: '/',
+      // Le site installé s'ouvre comme l'application : sur « Aujourd'hui ». Sans profil, cet écran
+      // invite à répondre aux quatre questions, ce que la page de présentation ne fait pas mieux
+      // pour quelqu'un qui a déjà choisi d'installer.
+      start_url: ROUTE_JOUR,
       scope: '/',
       display: 'standalone',
       // Pas d'`orientation`. L'application native est verrouillée en portrait, mais le site a une

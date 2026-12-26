@@ -29,9 +29,9 @@ import {
 /**
  * Les quatre chapitres, dans l'ordre du parcours.
  *
- * Le même ordre que les onglets, et ce n'est pas une coïncidence : les écrans suivent déjà la
- * chaîne causale — ce que le corps dépense, ce que ça change dans l'assiette, où cela mène, ce que
- * le mouvement peut prendre en charge. Le cours ne fait que la rendre lisible d'une traite.
+ * L'ordre d'une explication, qui n'est pas celui des pages : le cours suit la chaîne causale — ce
+ * que le corps dépense, ce que ça change dans l'assiette, où cela mène, ce que le mouvement peut
+ * prendre en charge — quand le parcours des pages (`PAGES_DETAIL`) suit celui d'une journée.
  */
 export const CHAPITRES: Explainer[] = [
   METABOLISME_EXPLAINER,
@@ -48,7 +48,7 @@ export interface Notion {
   texte: string;
   /** le chapitre dont elle fait partie */
   chapitre: { slug: string; titre: string };
-  /** l'écran de résultats où la notion s'applique */
+  /** la page de détail où la notion s'applique */
   ecran: { href: string; label: string };
   /** rang global, de 1 à 16 : c'est lui qu'on affiche, pas le rang dans le chapitre */
   rang: number;
@@ -168,6 +168,16 @@ export const CONTEXTE_PROGRESSION = 'La suite de votre lecture';
  * inattendu au plus général.
  */
 export const DRAPEAUX_PAR_ECRAN: Record<string, Drapeau[]> = {
+  // « Aujourd'hui » rassemble les quatre pages, donc leurs drapeaux. `poidsPerime` n'y est pas :
+  // la carte « Mon poids » porte déjà l'appel à se peser, et l'encart le dirait une seconde fois.
+  '/aujourdhui': [
+    'tendanceEcartee',
+    'fourchetteRelevee',
+    'rythmeInhabituel',
+    'imcHorsNorme',
+    'proteinesAjustees',
+    'quotidienSature',
+  ],
   '/metabolisme': ['imcHorsNorme'],
   '/alimentation': ['fourchetteRelevee', 'proteinesAjustees'],
   '/poids': ['tendanceEcartee', 'rythmeInhabituel', 'poidsPerime'],

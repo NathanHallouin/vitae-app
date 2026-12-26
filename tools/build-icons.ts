@@ -53,30 +53,41 @@ const FLAMME =
 const TRACE = { x: 6.4, y: 2.2, largeur: 11.2, hauteur: 15 };
 
 /**
- * Le dessin, en SVG.
+ * Le dessin, en SVG : un soleil tomate, et la flamme dedans.
  *
- * `echelle` dit quelle part du carré occupe la flamme : pleine pour iOS, réduite pour Android dont
- * le système rogne les bords, et sans fond quand l'image doit rester transparente.
+ * Le disque est le signe de l'identité « Solaire » — celui qui déborde du coin de chaque écran. La
+ * flamme reste parce qu'elle dit de quoi parle l'application, et qu'elle est le même tracé que dans
+ * l'interface.
+ *
+ * `echelle` dit quelle part du carré occupe le disque : large pour iOS, réduite pour Android dont
+ * le système rogne les bords. `fond` absent : l'image reste transparente autour du disque.
+ * `disque` absent : la flamme seule, d'une seule couleur — ce qu'Android exige d'une icône de
+ * notification, dont il ne garde que la silhouette.
  */
 function svg({
   taille,
   echelle,
   fond,
+  disque = true,
 }: {
   taille: number;
   echelle: number;
   fond: string | null;
+  disque?: boolean;
 }): Buffer {
-  // La flamme est mise à l'échelle sur sa plus grande dimension, puis recentrée sur le carré.
-  const facteur = (taille * echelle) / Math.max(TRACE.largeur, TRACE.hauteur);
+  const rayon = (taille * echelle) / 2;
+  // La flamme tient dans le disque avec de l'air autour : 58 % de son diamètre.
+  const facteur = (rayon * 2 * (disque ? 0.58 : 1)) / Math.max(TRACE.largeur, TRACE.hauteur);
   const dx = taille / 2 - (TRACE.x + TRACE.largeur / 2) * facteur;
   const dy = taille / 2 - (TRACE.y + TRACE.hauteur / 2) * facteur;
+  const trait = disque ? LIGHT.bg : '#ffffff';
 
   return Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${taille}" height="${taille}" viewBox="0 0 ${taille} ${taille}">
   ${fond ? `<rect width="${taille}" height="${taille}" fill="${fond}"/>` : ''}
+  ${disque ? `<circle cx="${taille / 2}" cy="${taille / 2}" r="${rayon}" fill="${LIGHT.tomate}"/>` : ''}
   <g transform="translate(${dx.toFixed(2)} ${dy.toFixed(2)}) scale(${facteur.toFixed(4)})">
-    <path d="${FLAMME}" fill="none" stroke="${LIGHT.heroText}" stroke-width="1.6"
+    <path d="${FLAMME}" fill="none" stroke="${trait}" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>`,
@@ -86,27 +97,30 @@ function svg({
 
 const IMAGES = [
   // Opaque et pleine : iOS masque lui-même les coins.
-  { nom: 'icon.png', taille: 1024, echelle: 0.62, fond: LIGHT.primary, dossier: ASSETS },
+  { nom: 'icon.png', taille: 1024, echelle: 0.66, fond: LIGHT.bloc, dossier: ASSETS },
   // Le calque avant d'Android : le dessin reste dans la zone sûre, le fond vient d'`app.config.js`.
   { nom: 'adaptive-icon.png', taille: 1024, echelle: 0.44, fond: null, dossier: ASSETS },
-  // Posée au centre de l'écran de démarrage, dont le fond est déjà de la couleur du thème.
-  { nom: 'splash-icon.png', taille: 512, echelle: 0.7, fond: LIGHT.primary, dossier: ASSETS },
-  { nom: 'favicon.png', taille: 48, echelle: 0.66, fond: LIGHT.primary, dossier: ASSETS },
+  // La silhouette que la barre d'état d'Android affiche pour un rappel.
+  {
+    nom: 'notification-icon.png',
+    taille: 256,
+    echelle: 0.8,
+    fond: null,
+    disque: false,
+    dossier: ASSETS,
+  },
+  // Posée au centre de l'écran de démarrage, dont le fond est déjà celui du thème : transparente.
+  { nom: 'splash-icon.png', taille: 512, echelle: 0.9, fond: null, dossier: ASSETS },
+  { nom: 'favicon.png', taille: 48, echelle: 0.92, fond: null, dossier: ASSETS },
 
   // Le site installé : mêmes règles, autre porte d'entrée.
-  { nom: 'icone-192.png', taille: 192, echelle: 0.62, fond: LIGHT.primary, dossier: PUBLIC },
-  { nom: 'icone-512.png', taille: 512, echelle: 0.62, fond: LIGHT.primary, dossier: PUBLIC },
+  { nom: 'icone-192.png', taille: 192, echelle: 0.66, fond: LIGHT.bloc, dossier: PUBLIC },
+  { nom: 'icone-512.png', taille: 512, echelle: 0.66, fond: LIGHT.bloc, dossier: PUBLIC },
   // `maskable` : Android rogne jusqu'à la forme du thème, le dessin tient donc dans le cercle
   // inscrit — la même échelle que le calque adaptatif, pour la même raison.
-  {
-    nom: 'icone-maskable-512.png',
-    taille: 512,
-    echelle: 0.44,
-    fond: LIGHT.primary,
-    dossier: PUBLIC,
-  },
-  { nom: 'apple-touch-icon.png', taille: 180, echelle: 0.62, fond: LIGHT.primary, dossier: PUBLIC },
-] as const;
+  { nom: 'icone-maskable-512.png', taille: 512, echelle: 0.44, fond: LIGHT.bloc, dossier: PUBLIC },
+  { nom: 'apple-touch-icon.png', taille: 180, echelle: 0.66, fond: LIGHT.bloc, dossier: PUBLIC },
+];
 
 await mkdir(ASSETS, { recursive: true });
 await mkdir(PUBLIC, { recursive: true });

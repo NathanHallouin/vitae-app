@@ -17,6 +17,7 @@ import Overline from '@/components/ui/Overline';
 import Page from '@/components/ui/Page';
 import { Button, Card } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { metadonnees } from '@/lib/metadonnees';
 import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
@@ -125,16 +126,14 @@ export default function NotionPage() {
         </View>
 
         <Card className="mt-4 border-transparent bg-surface2 px-4 py-4">
-          <Overline niveau={2} className="mb-1">
-            Où cela s’applique
-          </Overline>
+          <TitreCarte className="mb-1">Où cela s’applique</TitreCarte>
           <Link href={versRoute(notion.ecran.href)} asChild>
             <Pressable
               accessibilityRole="link"
               className="flex-row items-center gap-2 self-start py-1 active:opacity-70"
             >
               <Text className="shrink text-base font-sans-medium text-primary-ink">
-                Voir sur l’écran {notion.ecran.label}
+                Voir la page « {notion.ecran.label} »
               </Text>
               <Icon name="flecheDroite" size={15} color={palette.primaryInk} />
             </Pressable>

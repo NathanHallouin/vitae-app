@@ -15,8 +15,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/ui/Icon';
-import Overline from '@/components/ui/Overline';
 import { Bullet, Card, cx } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
@@ -60,10 +60,8 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
     setOffsets((o) => ({ ...o, [slotKey]: (o[slotKey] ?? 0) + 1 }));
 
   return (
-    <Card className="px-[18px] py-4">
-      <Overline niveau={2} className="mb-1">
-        Des recettes pour ces repères
-      </Overline>
+    <Card className="px-5 py-5">
+      <TitreCarte className="mb-1">Des recettes pour ces repères</TitreCarte>
       <Text className="font-sans mb-5 text-base leading-[22px] text-muted">
         Nos recettes, choisies pour tomber près de vos {kcal(metrics.target)} kcal et de vos besoins
         en protéines, sans jamais servir deux fois le même ingrédient dans la journée. Touchez-en

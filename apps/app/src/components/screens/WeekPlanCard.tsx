@@ -1,16 +1,17 @@
 import { JOURS_COURTS, JOURS_LONGS, type WeekPlan } from '@vitae/core/training';
 import { Text, View } from 'react-native';
 import { Ligne, Lignes } from '@/components/ui/Ligne';
-import Overline from '@/components/ui/Overline';
 import { Bullet, Card, cx } from '@/components/ui/primitives';
 import Repliable from '@/components/ui/Repliable';
+import TitreCarte from '@/components/ui/TitreCarte';
 
 /**
  * Programme hebdomadaire : quoi faire, dans quel ordre, et comment progresser.
  *
- * Une seule carte reste ouverte, la semaine type — combien de séances, réparties comment. Tout le
- * reste se replie derrière un résumé qui suffit à décider : « Haut du corps · 40 min · 5 exercices »
- * n'a besoin d'être ouvert que par quelqu'un qui s'entraîne à l'instant même.
+ * Deux cartes sont ouvertes : la semaine type — combien de séances, réparties comment — et la
+ * première séance. Tout le reste se replie derrière un résumé qui suffit à décider : « Haut du
+ * corps · 40 min · 5 exercices » n'a besoin d'être ouvert que par quelqu'un qui s'entraîne à
+ * l'instant même.
  *
  * Rien n'est retiré. Le programme complet est là, exercice par exercice, avec les variantes plus
  * faciles et plus difficiles ; il ne se déverse simplement plus d'un bloc sur quelqu'un qui voulait
@@ -19,10 +20,8 @@ import Repliable from '@/components/ui/Repliable';
 export default function WeekPlanCard({ week }: { week: WeekPlan }) {
   return (
     <View className="gap-3">
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-3">
-          Votre semaine type
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-3">Votre semaine type</TitreCarte>
 
         {/* Sept pastilles plutôt qu'un grand chiffre : « 3 » ne dit pas où tomberont les séances,
             et c'est la question qu'on se pose en regardant sa semaine. La phrase de `schedule`
@@ -42,14 +41,14 @@ export default function WeekPlanCard({ week }: { week: WeekPlan }) {
               // biome-ignore lint/suspicious/noArrayIndexKey: semaine de longueur fixe
               key={i}
               className={cx(
-                'flex-1 items-center rounded-lg py-[9px]',
+                'flex-1 items-center rounded-full py-[9px]',
                 seance ? 'bg-primary' : 'bg-surface2',
               )}
             >
               <Text
                 className={cx(
                   'text-caption',
-                  seance ? 'font-sans-medium text-hero-text' : 'font-sans text-muted2',
+                  seance ? 'font-sans-bold text-on-primary' : 'font-sans text-muted2',
                 )}
               >
                 {JOURS_COURTS[i]}
@@ -95,9 +94,12 @@ export default function WeekPlanCard({ week }: { week: WeekPlan }) {
         </View>
       </Repliable>
 
-      {week.sessions.map((session) => (
+      {/* La première séance est ouverte : c'est la preuve, sans rien toucher, que le programme va
+          jusqu'à l'exercice. Les suivantes se déplient derrière leur résumé. */}
+      {week.sessions.map((session, rang) => (
         <Repliable
           key={session.title}
+          ouvert={rang === 0}
           titre={session.title}
           resume={`${session.focus} · ${session.duration} · ${session.exercises.length} exercices · ≈ ${session.kcal} kcal`}
         >

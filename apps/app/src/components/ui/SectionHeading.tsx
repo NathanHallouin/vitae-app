@@ -1,18 +1,17 @@
 import { Text, View } from 'react-native';
 import { usePalette } from '@/theme/palette';
 import Icon, { type IconName } from './Icon';
+import Titre from './Titre';
 
 /**
- * Tête de section à l'intérieur d'un écran.
+ * Tête de section à l'intérieur d'une page.
  *
- * Sert à séparer nettement deux registres qu'on confond facilement (ici le mouvement du quotidien
- * et les séances) sans passer par deux écrans distincts.
+ * Sert à séparer nettement deux registres qu'on confond facilement — sur « Bouger », le mouvement
+ * du quotidien et les séances — sans en faire deux pages ni deux onglets.
  *
- * Deux choses ont changé avec la refonte, et pour la même raison : la couleur d'action est celle
- * du cadran, et tout ce qui l'emprunte ailleurs lui dispute la première lecture. Le surtitre passe
- * donc en `accent`, la couleur de ce qui se constate, et le filet vertical `primary` qui bordait la
- * section disparaît — sur un écran où l'arc porte déjà la couleur, il faisait un second accent
- * vertical sans rien nommer de plus que le titre juste à côté.
+ * Elle doit se voir de loin : sur une page longue, c'est le seul repère qui dise qu'on a changé de
+ * sujet. D'où le titre à la taille des titres de page et l'étiquette pleine au-dessus, qui porte
+ * aussi une icône et un texte — la couleur seule ne nommerait rien.
  */
 export default function SectionHeading({
   kicker,
@@ -27,15 +26,17 @@ export default function SectionHeading({
 }) {
   const palette = usePalette();
   return (
-    <View className="mt-2 px-[2px] pb-1">
-      <View className="mb-1 flex-row items-center gap-2">
-        {icon ? <Icon name={icon} size={16} color={palette.accent} /> : null}
-        <Text className="text-micro font-sans-medium uppercase tracking-[1.6px] text-accent">
-          {kicker}
-        </Text>
+    <View className="mt-6 px-1 pb-1">
+      <View className="mb-3 flex-row items-center gap-2 self-start rounded-full bg-soleil py-[6px] pr-4 pl-3">
+        {icon ? <Icon name={icon} size={16} color={palette.surSoleil} /> : null}
+        {/* `shrink` : sans lui, une étiquette plus large que l'écran déborde au lieu de passer à
+            la ligne. */}
+        <Text className="shrink font-sans-medium text-caption text-sur-soleil">{kicker}</Text>
       </View>
-      <Text className="mb-[6px] font-display text-h3 leading-[24px] text-ink">{title}</Text>
-      <Text className="font-sans text-base leading-[21px] text-muted">{lead}</Text>
+      <Titre niveau={2} className="mb-2 font-display text-h2 leading-[32px] text-ink">
+        {title}
+      </Titre>
+      <Text className="font-sans text-base leading-[22px] text-muted">{lead}</Text>
     </View>
   );
 }

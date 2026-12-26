@@ -4,8 +4,8 @@ import { comparerAuPlan } from '@vitae/core/suivi';
 import { Link, usePathname } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/ui/Icon';
-import Overline from '@/components/ui/Overline';
 import { Card } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
@@ -27,7 +27,7 @@ import { usePalette } from '@/theme/palette';
  * `encartDeLEcran` qui tranche, et il tranche dans le métier plutôt qu'ici — la règle se teste
  * sans écran.
  *
- * **L'avertissement ambre n'est pas un encart.** Le bandeau `warnBg` d'« Ce que je mange » dit ce
+ * **L'avertissement ambre n'est pas un encart.** Le bandeau `warnBg` de « Manger » dit ce
  * que le calcul a fait ; celui-ci propose de comprendre pourquoi. Deux registres, deux
  * traitements : l'un alerte, l'autre enseigne. Les confondre reviendrait à mettre sur le même plan
  * une correction subie et une lecture facultative.
@@ -55,7 +55,7 @@ export default function EncartCours() {
   if (repoussable && coursRepousse) return null;
 
   return (
-    <Card className="mt-4 border-transparent bg-surface2 px-[18px] py-4">
+    <Card className="mt-4 border-transparent bg-surface2 px-5 py-5">
       <View className="mb-[10px] flex-row items-center gap-2">
         {/* La pastille « i » plutôt qu'une icône du jeu : elle ne désigne aucun sujet, elle
             désigne un registre — « ceci est une explication ». Bordée et non pleine, pour ne pas
@@ -66,7 +66,7 @@ export default function EncartCours() {
         >
           <Text className="text-micro font-sans-bold text-muted2">i</Text>
         </View>
-        <Overline niveau={2}>Comprendre</Overline>
+        <TitreCarte>Comprendre</TitreCarte>
         <View className="flex-1" />
         <Text
           style={{ fontVariant: ['tabular-nums'] }}

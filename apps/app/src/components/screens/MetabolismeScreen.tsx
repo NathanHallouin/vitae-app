@@ -3,12 +3,12 @@ import { activityFactor, activityLabel, BMI_GAUGE_LABELS, ETAT_VIDE } from '@vit
 import { dec, fmtFactor, kcal } from '@vitae/core/format';
 import { Text, View } from 'react-native';
 import ColonnesResultat from '@/components/layout/ColonnesResultat';
+import Bloc from '@/components/ui/Bloc';
 import CalculPrompt from '@/components/ui/CalculPrompt';
 import Chiffre from '@/components/ui/Chiffre';
-import Hero from '@/components/ui/Hero';
 import { Ligne, Lignes } from '@/components/ui/Ligne';
-import Overline from '@/components/ui/Overline';
 import { Card } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
 
@@ -25,25 +25,22 @@ export default function MetabolismeScreen() {
   return (
     <ColonnesResultat
       reponse={
-        <Hero
+        <Bloc
           surtitre="Dépense sur une journée"
           valeur={metrics.tdee}
           unite="kcal par jour"
-          // L'arc dit la part du corps au repos dans la dépense totale : la carte qui suit ne fait
-          // que la détailler poste par poste.
-          part={energie.bmr / metrics.tdee}
-          legende="Part du corps au repos"
+          // La jauge dit la part du corps au repos dans la dépense totale : la carte qui suit ne
+          // fait que la détailler poste par poste.
+          jauge={{ part: energie.bmr / metrics.tdee, legende: 'Part du corps au repos' }}
         >
           Tout compris : le fonctionnement du corps et tout ce que vous faites bouger. Le calcul
           tient compte de « {activityLabel(profile.daily, profile.sessions)} » (×{' '}
           {fmtFactor(factor)}). Si vous mangez à peu près cette quantité, votre poids ne bouge pas.
-        </Hero>
+        </Bloc>
       }
     >
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-2">
-          D’où vient cette dépense
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-2">D’où vient cette dépense</TitreCarte>
         <Text className="font-sans mb-[14px] text-base leading-[21px] text-muted">
           Contrairement à ce qu’on imagine, le sport n’est pas le principal poste : le simple fait
           d’être en vie représente {energie.bmrPct} % de votre total.
@@ -67,14 +64,14 @@ export default function MetabolismeScreen() {
           />
         </Lignes>
 
-        {/* La barre reprend la part que l'arc du cadran affiche déjà, ce qui n'est pas une
+        {/* La barre reprend la part que la jauge du bloc affiche déjà, ce qui n'est pas une
               redite : là-haut elle porte la réponse, ici elle sert de légende aux trois lignes
               qui la décomposent, à l'endroit où l'œil les compare. */}
-        <View
-          aria-hidden
-          className="mt-3 h-[6px] flex-row overflow-hidden rounded-[3px] bg-gauge-track"
-        >
-          <View className="h-full bg-primary" style={{ width: `${energie.bmrPct}%` }} />
+        <View aria-hidden className="mt-3 h-2 flex-row overflow-hidden rounded-full bg-gauge-track">
+          <View
+            className="h-full rounded-full bg-primary-ink"
+            style={{ width: `${energie.bmrPct}%` }}
+          />
         </View>
         {/* La digestion ne s'ajoute pas aux deux autres : elle les traverse. Sans cette phrase, la
               colonne invite à additionner, et l'addition ne tombe pas sur le total affiché en
@@ -85,10 +82,8 @@ export default function MetabolismeScreen() {
         </Text>
       </Card>
 
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[10px]">
-          Votre corpulence (IMC)
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-[10px]">Votre corpulence (IMC)</TitreCarte>
         <Chiffre valeur={dec(metrics.bmi)} unite={metrics.band.label} taille="moyen" />
         <Text className="font-sans mt-[6px] mb-[18px] text-small text-muted">
           Poids santé pour votre taille : {metrics.healthyMin} – {metrics.healthyMax} kg
@@ -101,13 +96,13 @@ export default function MetabolismeScreen() {
         <View
           accessibilityRole="image"
           accessibilityLabel={`IMC ${dec(metrics.bmi)} : ${metrics.band.label}`}
-          className="h-[6px] rounded-[3px] bg-surface2"
+          className="h-2 rounded-full bg-gauge-track"
         >
           {/* Le deuxième quart de l'axe : `bmiGaugePosition` découpe 15 – 40 en quatre segments
                 égaux, dont 18,5 – 25 est le second. */}
-          <View className="absolute top-0 bottom-0 left-1/4 w-1/4 rounded-[3px] bg-primary" />
+          <View className="absolute top-0 bottom-0 left-1/4 w-1/4 rounded-full bg-primary-ink" />
           <View
-            className="absolute -top-[5px] size-4 rounded-full"
+            className="absolute -top-[4px] size-4 rounded-full"
             style={{
               left: `${gauge}%`,
               transform: [{ translateX: -8 }],

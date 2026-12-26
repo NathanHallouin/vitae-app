@@ -57,3 +57,6 @@ photos/planche.html
 photos/*.jpg
 photos/*.jpeg
 photos/*.png
+
+# Maquettes de travail montrées dans le navigateur pendant une refonte
+.superpowers/

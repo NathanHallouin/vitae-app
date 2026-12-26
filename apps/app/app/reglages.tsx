@@ -7,10 +7,10 @@ import DonneesCard from '@/components/screens/DonneesCard';
 import RappelsCard from '@/components/screens/RappelsCard';
 import Apparition from '@/components/ui/Apparition';
 import Icon from '@/components/ui/Icon';
-import Overline from '@/components/ui/Overline';
 import Page from '@/components/ui/Page';
-import PageIntro from '@/components/ui/PageIntro';
 import { Card } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
+import TitrePage from '@/components/ui/TitrePage';
 import { metadonnees } from '@/lib/metadonnees';
 import { usePalette } from '@/theme/palette';
 
@@ -52,8 +52,8 @@ export default function ReglagesScreen() {
     <>
       <Seo {...SEO} />
       <Page keyboardShouldPersistTaps="handled">
-        <PageIntro
-          title="Réglages"
+        <TitrePage
+          titre="Réglages"
           lead="Les rappels de mouvement, et ce que deviennent vos données. Rien de tout cela ne quitte votre appareil."
         />
 
@@ -67,7 +67,7 @@ export default function ReglagesScreen() {
                 et depuis ici, où l'on efface. */}
             <Link href="/confidentialite" asChild>
               <Pressable accessibilityRole="link" className="active:opacity-70">
-                <Card className="flex-row items-center gap-4 px-[18px] py-4">
+                <Card className="flex-row items-center gap-4 px-5 py-5">
                   <Confidentialite />
                 </Card>
               </Pressable>
@@ -89,9 +89,7 @@ function Confidentialite() {
         <Icon name="bouclier" size={20} color={palette.primaryInk} />
       </View>
       <View className="min-w-0 flex-1">
-        <Overline niveau={2} className="mb-1">
-          Confidentialité
-        </Overline>
+        <TitreCarte className="mb-1">Confidentialité</TitreCarte>
         <Text className="font-sans text-base leading-[22px] text-muted">
           Ce que deviennent vos informations : aucune donnée collectée, aucun compte, aucun serveur.
         </Text>

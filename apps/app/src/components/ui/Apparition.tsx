@@ -39,16 +39,12 @@ export default function Apparition({
   const reduite = useMotionReduite();
   const enfants = Children.toArray(children);
 
-  // Réglage « moins de mouvement » : l'état final, directement. Aucune de ces animations ne porte
-  // d'information que l'immobilité ferait perdre.
-  if (reduite) return <>{children}</>;
-
   return (
     <>
       {enfants.map((enfant, i) => (
         // L'ordre est fixe et les cartes n'ont pas d'identité propre : l'index fait une clé stable.
         // biome-ignore lint/suspicious/noArrayIndexKey: liste statique, jamais réordonnée
-        <Bloc key={i} delai={delaiCascade(i + depuis)}>
+        <Bloc key={i} delai={delaiCascade(i + depuis)} immobile={reduite}>
           {enfant}
         </Bloc>
       ))}
@@ -56,12 +52,30 @@ export default function Apparition({
   );
 }
 
-function Bloc({ delai, children }: { delai: number; children: ReactNode }) {
+/**
+ * `immobile` : le réglage « moins de mouvement ». L'état final est posé directement, sans délai
+ * ni durée — aucune de ces animations ne porte d'information que l'immobilité ferait perdre.
+ *
+ * L'enveloppe reste la même dans les deux cas, et ce n'est pas par économie. Elle était omise
+ * quand le mouvement est réduit ; or le site est pré-rendu sans ce réglage, que seul le navigateur
+ * connaît. L'arbre livré avait donc une enveloppe par carte, celui du navigateur aucune, et React
+ * abandonnait l'hydratation de toute la page pour la refaire — chez les personnes, précisément,
+ * qui avaient demandé moins de mouvement.
+ */
+function Bloc({
+  delai,
+  immobile,
+  children,
+}: {
+  delai: number;
+  immobile: boolean;
+  children: ReactNode;
+}) {
   const avancement = useSharedValue(0);
 
   useEffect(() => {
-    avancement.value = withDelay(delai, withTiming(1, { duration: MOTION.normal }));
-  }, [avancement, delai]);
+    avancement.value = immobile ? 1 : withDelay(delai, withTiming(1, { duration: MOTION.normal }));
+  }, [avancement, delai, immobile]);
 
   const style = useAnimatedStyle(() => ({
     opacity: avancement.value,

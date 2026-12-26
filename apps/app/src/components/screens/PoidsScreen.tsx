@@ -7,11 +7,11 @@ import { Text, View } from 'react-native';
 import ColonnesResultat from '@/components/layout/ColonnesResultat';
 import ProjectionChart from '@/components/screens/ProjectionChart';
 import SuiviCard, { type VueSuivi } from '@/components/screens/SuiviCard';
+import Bloc from '@/components/ui/Bloc';
 import CalculPrompt from '@/components/ui/CalculPrompt';
-import Hero from '@/components/ui/Hero';
 import OptionButton from '@/components/ui/OptionButton';
-import Overline from '@/components/ui/Overline';
 import { Button, Card, cx } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { useProfile } from '@/state/ProfileProvider';
 
 export default function PoidsScreen() {
@@ -29,7 +29,7 @@ export default function PoidsScreen() {
    *
    * Le poids de départ est celui qu'a figé la première pesée. À défaut — profil enregistré avant
    * que ce champ existe, ou aucune pesée — la première pesée de l'historique fait l'affaire, et à
-   * défaut encore le poids du profil : l'arc est alors vide, ce qui est exactement ce qu'il y a à
+   * défaut encore le poids du profil : la jauge est alors vide, ce qui est exactement ce qu'il y a à
    * dire.
    */
   const depart = profile.poidsDepart ?? suivi.historique[0]?.poids ?? metrics.poids;
@@ -45,21 +45,20 @@ export default function PoidsScreen() {
         // Les deux boutons font partie de la réponse, pas du détail : c'est sur eux qu'on appuie
         // après avoir lu le chiffre, et les séparer de lui les enverrait au milieu des cartes.
         <View className="gap-4">
-          <Hero
+          <Bloc
             surtitre={suivi.dernier ? 'Dernière pesée' : 'Votre poids'}
             valeur={dec(actuel)}
             unite={
               suivi.dernier ? `kg · ${depuisEnClair(suivi.dernier.date)}` : 'kg · jamais pesé ici'
             }
-            // La seule des quatre parts qui ne rapporte pas deux dépenses l'une à l'autre : elle
+            // La seule des quatre jauges qui ne rapporte pas deux dépenses l'une à l'autre : elle
             // dit le chemin fait entre le poids de départ et la cible choisie plus bas.
-            part={part}
-            legende={`Chemin fait depuis ${dec(depart)} kg`}
+            jauge={{ part, legende: `Chemin fait depuis ${dec(depart)} kg` }}
           >
             {suivi.dernier
               ? 'Une pesée par semaine suffit : c’est la répétition qui rend la courbe lisible, pas la précision de la balance.'
               : 'Enregistrez une première pesée pour donner un point de départ à cette courbe. Elle reste sur cet appareil.'}
-          </Hero>
+          </Bloc>
 
           {/* Deux gestes ponctuels, deux boutons — et non deux cartes ouvertes en permanence. Le
               plein est celui qu'on vient faire, le bordé celui qu'on vient vérifier. */}
@@ -86,10 +85,8 @@ export default function PoidsScreen() {
     >
       <SuiviCard cible={projection.selected.w} vue={vue} />
 
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[6px]">
-          Quel poids viser ?
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-[6px]">Quel poids viser ?</TitreCarte>
         <Text className="font-sans mb-3 text-small leading-[20px] text-muted">
           Trois repères calculés pour votre taille. Choisissez celui qui vous parle, rien n’est
           définitif.
@@ -122,10 +119,8 @@ export default function PoidsScreen() {
         </View>
       </Card>
 
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[10px]">
-          Combien de temps ?
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-[10px]">Combien de temps ?</TitreCarte>
 
         {projection.coherent ? (
           <>

@@ -90,7 +90,7 @@ export function formFromProfile(
     // frappe dans l'année coûte tout l'historique de pesées. Il est atténué — l'âge calculé
     // s'affiche sous le champ à la saisie, donc l'erreur se voit tout de suite, et la sauvegarde
     // JSON permet de reprendre ses pesées. Lever le verrou est un arbitrage de produit, pas une
-    // correction : consigné dans `AUDIT.md` sous `Vr1` plutôt que décidé ici.
+    // correction : consigné dans `docs/historique/audit-technique.md` sous `Vr1` plutôt que décidé ici.
     naissanceLocked: Boolean(profile.naissance),
   };
 }

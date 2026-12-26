@@ -99,9 +99,11 @@ function Portions({
   proteines: number;
 }) {
   return (
-    <Card className="mb-3 px-[18px] py-4">
-      <View className="flex-row items-center justify-between gap-4">
-        <View className="min-w-0 flex-1">
+    <Card className="mb-3 px-5 py-5">
+      {/* `flex-wrap` et une largeur plancher : à 320 points, le compteur ne laissait que soixante
+          points à la question, qui se coupait au milieu d'un mot. Il passe alors à la ligne. */}
+      <View className="flex-row flex-wrap items-center justify-between gap-4">
+        <View className="min-w-[170px] flex-1">
           <Text className="text-option font-sans-medium text-ink">Pour combien de personnes ?</Text>
           <Text
             style={{ fontVariant: ['tabular-nums'] }}
@@ -189,7 +191,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card className="mb-3 px-[18px] py-4">
+    <Card className="mb-3 px-5 py-5">
       <View className="mb-1 flex-row items-baseline justify-between gap-3">
         <Text className="font-display text-h3 text-ink">{titre}</Text>
         {faits > 0 ? (
@@ -251,7 +253,7 @@ function Cochable({
         )}
       >
         {fait ? (
-          <Icon name="coche" size={15} color={palette.heroText} />
+          <Icon name="coche" size={15} color={palette.onPrimary} />
         ) : puce !== undefined ? (
           <Text
             style={{ fontVariant: ['tabular-nums'] }}

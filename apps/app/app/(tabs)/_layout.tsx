@@ -1,11 +1,11 @@
 /**
  * Un navigateur d'onglets **sans barre d'onglets**.
  *
- * Il ne sert plus à naviguer — c'est `BarreSections` qui le fait, depuis la racine, et
- * `ResultTabs` pour le second niveau. Ce qu'il apporte encore, et qu'aucune pile ne donne : les
- * cinq écrans de `MOBILE_PAGES` restent **montés et endormis** d'une visite à l'autre. Passer
- * de « Manger » à « Poids » n'est alors qu'un changement de visibilité, et chaque écran retrouve sa
- * position de défilement exactement où on l'avait laissée.
+ * Il ne sert pas à naviguer — c'est `BarreSections` qui le fait, depuis la racine. Ce qu'il
+ * apporte, et qu'aucune pile ne donne : les écrans d'`ECRANS_MONTES` restent **montés et
+ * endormis** d'une visite à l'autre. Ouvrir « Manger » depuis « Aujourd'hui » puis revenir n'est
+ * alors qu'un changement de visibilité, et chaque écran retrouve sa position de défilement
+ * exactement où on l'avait laissée.
  *
  * Sa barre est masquée sur toutes les largeurs : la dessiner ici la rendrait absente des routes de
  * la pile — recettes, cours, réglages — c'est-à-dire de la moitié de l'application.
@@ -15,7 +15,7 @@
  * sont compilées dans le paquet.
  */
 
-import { MOBILE_PAGES } from '@vitae/core/nav';
+import { ECRANS_MONTES } from '@vitae/core/nav';
 import { Tabs } from 'expo-router';
 import { usePalette } from '@/theme/palette';
 
@@ -41,15 +41,15 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: palette.bg },
       }}
     >
-      {MOBILE_PAGES.map((page) => (
+      {ECRANS_MONTES.map((page) => (
         <Tabs.Screen
           key={page.href}
-          // `/metabolisme` → `metabolisme` : le plan partagé parle en chemins d'URL, expo-router
+          // `/aujourdhui` → `aujourdhui` : le plan partagé parle en chemins d'URL, expo-router
           // en noms de fichiers.
           name={page.href.replace(/^\//, '')}
           // Le titre reste renseigné bien que la barre soit masquée : React Navigation s'en sert
           // pour le titre d'accessibilité de l'écran, que les lecteurs annoncent à l'arrivée.
-          options={{ title: page.short }}
+          options={{ title: page.label }}
         />
       ))}
     </Tabs>

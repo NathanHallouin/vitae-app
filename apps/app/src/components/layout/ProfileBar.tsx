@@ -3,10 +3,10 @@ import { Pressable, Text, View } from 'react-native';
 import { useProfile } from '@/state/ProfileProvider';
 
 /**
- * Rappel discret de ce sur quoi les chiffres sont calculés, présent sur tous les écrans.
+ * Rappel discret de ce sur quoi les chiffres sont calculés, présent sur « Aujourd'hui » et sur
+ * chaque page de détail.
  *
- * Le site en a deux versions selon la largeur ; ici seule la courte a un sens. Elle ne garde que
- * ce qui change souvent, à commencer par le poids, puisque c'est lui qu'on vient corriger. Le
+ * Il ne garde que ce qui change souvent, à commencer par le poids, puisque c'est lui qu'on vient corriger. Le
  * détail se lit sur l'écran du profil, à une touche.
  */
 export default function ProfileBar() {
@@ -23,15 +23,15 @@ export default function ProfileBar() {
     .join(' · ');
 
   return (
-    <View className="mb-6 flex-row items-center justify-between gap-2">
+    <View className="mb-4 flex-row items-center justify-between gap-2">
       <Text className="font-sans min-w-0 flex-1 text-small text-muted2">Calculé pour {court}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Modifier mon profil"
         onPress={() => router.navigate('/profil')}
-        className="flex-none rounded-control px-2 py-1 active:bg-primary-tint"
+        className="flex-none rounded-full px-3 py-2 active:bg-primary-tint"
       >
-        <Text className="text-caption font-sans-medium text-primary-ink">Modifier</Text>
+        <Text className="font-sans-medium text-small text-lien underline">Modifier</Text>
       </Pressable>
     </View>
   );

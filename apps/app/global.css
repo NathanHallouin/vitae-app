@@ -34,14 +34,20 @@
   --color-line-strong: var(--t-border-strong);
   --color-primary: var(--t-primary);
   --color-primary-dark: var(--t-primary-dark);
+  --color-on-primary: var(--t-on-primary);
   --color-primary-ink: var(--t-primary-ink);
   --color-primary-tint: var(--t-primary-tint);
-  /* Le fond des jauges et de l'arc du cadran. Distinct de `divider`, qui sépare : un filet doit se
-     voir à peine, un fond de jauge doit se lire comme une valeur. */
+  --color-lien: var(--t-lien);
   --color-gauge-track: var(--t-gauge-track);
-  --color-hero-from: var(--t-hero-from);
-  --color-hero-to: var(--t-hero-to);
-  --color-hero-text: var(--t-hero-text);
+  --color-bloc: var(--t-bloc);
+  --color-sur-bloc: var(--t-sur-bloc);
+  --color-sur-bloc-doux: var(--t-sur-bloc-doux);
+  --color-tomate: var(--t-tomate);
+  --color-sur-tomate: var(--t-sur-tomate);
+  --color-soleil: var(--t-soleil);
+  --color-sur-soleil: var(--t-sur-soleil);
+  --color-sauge: var(--t-sauge);
+  --color-sur-sauge: var(--t-sur-sauge);
   --color-accent: var(--t-accent);
   --color-error-bg: var(--t-error-bg);
   --color-error-ink: var(--t-error-ink);
@@ -50,9 +56,6 @@
   --color-macro-prot: var(--t-macro-prot);
   --color-macro-fat: var(--t-macro-fat);
   --color-macro-carb: var(--t-macro-carb);
-  --color-marker: var(--t-marker);
-  --color-doodle-ink: var(--t-doodle-ink);
-  --color-doodle-accent: var(--t-doodle-accent);
 }
 
 /*
@@ -64,16 +67,16 @@
  * l'interface met ses libellés. Nommer chaque coupe évite la synthèse, au prix d'un
  * `font-sans-medium` un peu plus bavard que `font-medium`.
  *
- * `display` et `sans-bold` désignent la même coupe : une seule famille porte les titres, les libellés
- * et les chiffres. Les deux noms restent parce qu'ils ne disent pas la même chose — `display` est un
- * rôle (le grand chiffre, le titre), `sans-bold` est une graisse. Le jour où le rôle changera de
- * coupe, un seul nom sera à toucher.
+ * Les noms disent un rôle, pas une graisse : `sans-medium` est la coupe des libellés (600 dans la
+ * Bricolage Grotesque, dont le 500 se distingue trop peu du 400 sur un petit corps), `sans-bold` et
+ * `display` sont la coupe des titres et des chiffres (800). Les deux derniers désignent le même
+ * fichier ; ils restent distincts pour qu'un seul nom soit à toucher le jour où le rôle changera.
  */
 @theme {
-  --font-display: "SpaceGrotesk_700Bold";
-  --font-sans: "SpaceGrotesk_400Regular";
-  --font-sans-medium: "SpaceGrotesk_500Medium";
-  --font-sans-bold: "SpaceGrotesk_700Bold";
+  --font-display: "BricolageGrotesque_800ExtraBold";
+  --font-sans: "BricolageGrotesque_400Regular";
+  --font-sans-medium: "BricolageGrotesque_600SemiBold";
+  --font-sans-bold: "BricolageGrotesque_800ExtraBold";
 }
 
 /*
@@ -91,11 +94,10 @@
 }
 
 @layer components {
-  /* Carte : bordure fine et fond plein, jamais d'ombre portée. */
+  /* Carte : un aplat arrondi posé sur le fond crème. Ni bordure ni ombre — c'est la couleur qui
+     détache, et le rayon vient des jetons pour qu'une carte et un bloc restent de la même famille. */
   .card {
     background-color: var(--t-surface);
-    border-width: 1px;
-    border-color: var(--t-divider);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
   }
 }

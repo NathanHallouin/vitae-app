@@ -14,7 +14,7 @@
  *
  * ## Ce que ce fichier apporte
  *
- * Chaque valeur ci-dessous est **redérivée à la main depuis les formules de `README.md`**, et son
+ * Chaque valeur ci-dessous est **redérivée à la main depuis les formules de `docs/calculs.md`**, et son
  * calcul est écrit à côté d'elle. Un humain peut vérifier la table sans exécuter le code, avec une
  * calculatrice ; c'est ce qui la rend indépendante de `calc.ts`.
  *
@@ -30,7 +30,7 @@
  *   divergent, l'un des deux a tort et il faut refaire l'arithmétique avant de toucher à quoi que
  *   ce soit. C'est tout l'objet du fichier.
  *
- * Formules, dans `README.md` § « Formules de calcul » :
+ * Formules, dans `docs/calculs.md` § « Formules de calcul » :
  *
  *     MB(homme)  = 10 × poids + 6,25 × taille − 5 × âge + 5
  *     MB(femme)  = 10 × poids + 6,25 × taille − 5 × âge − 161
@@ -203,7 +203,7 @@ export const PROFILS_DE_REFERENCE: ProfilDeReference[] = [
  *
  * L'axe compte quatre segments de 25 % : 15 – 18,5 · 18,5 – 25 · 25 – 30 · 30 – 40. Le curseur se
  * place **à l'intérieur du segment**, pas sur l'échelle entière — c'est un bug corrigé pendant la
- * conception, consigné dans `README.md`, et il ne se voyait qu'en comparant deux profils.
+ * conception, consigné dans `docs/calculs.md`, et il ne se voyait qu'en comparant deux profils.
  *
  * Les quatre segments sont couverts : une seule bande testée laissait les trois autres libres de
  * régresser sans que rien ne le signale.

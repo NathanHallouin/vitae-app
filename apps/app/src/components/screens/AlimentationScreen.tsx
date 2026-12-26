@@ -10,15 +10,15 @@ import { fmtGap, fmtWeekly, kcal } from '@vitae/core/format';
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import ColonnesResultat from '@/components/layout/ColonnesResultat';
+import Bloc from '@/components/ui/Bloc';
 import CalculPrompt from '@/components/ui/CalculPrompt';
-import Hero from '@/components/ui/Hero';
 import Icon from '@/components/ui/Icon';
 import OptionButton from '@/components/ui/OptionButton';
-import Overline from '@/components/ui/Overline';
 import { TileRow } from '@/components/ui/Page';
 import { Card } from '@/components/ui/primitives';
 import Repliable from '@/components/ui/Repliable';
 import StatTile from '@/components/ui/StatTile';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
 import RecipesCard from './RecipesCard';
@@ -50,19 +50,17 @@ export default function AlimentationScreen() {
   return (
     <ColonnesResultat
       reponse={
-        <Hero
+        <Bloc
           surtitre="Votre repère quotidien"
           valeur={metrics.target}
           unite="kcal par jour"
           // Ce qu'on mange rapporté à ce qu'on dépense : c'est l'objectif rendu visible. Sur une
-          // sèche l'arc est court, sur une prise de masse il dépasse le tour — `Cadran` le borne,
+          // sèche la jauge est courte, sur une prise de masse elle est pleine — `Bloc` la borne,
           // et la légende donne alors le pourcentage exact.
-          part={metrics.target / metrics.tdee}
-          legende="Part de votre dépense"
-          anime
+          jauge={{ part: metrics.target / metrics.tdee, legende: 'Part de votre dépense' }}
         >
           {metrics.goal.note}
-        </Hero>
+        </Bloc>
       }
     >
       <Repliable
@@ -96,17 +94,15 @@ export default function AlimentationScreen() {
         </View>
       </Repliable>
 
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[6px]">
-          {rangeCaption(metrics.goal.key)}
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-[6px]">{rangeCaption(metrics.goal.key)}</TitreCarte>
         <Text className="font-sans mb-[14px] text-base leading-[21px] text-muted">
           Inutile de viser juste : tant que vous restez dans cette fourchette, ça marche.
         </Text>
 
-        <View className="relative mb-2 h-2 rounded-[4px] bg-gauge-track">
+        <View className="relative mb-2 h-3 rounded-full bg-gauge-track">
           <View
-            className="absolute top-0 h-2 rounded-[4px] bg-primary"
+            className="absolute top-0 h-3 rounded-full bg-primary-ink"
             style={{ left: `${bar.low}%`, width: `${bar.width}%` }}
           />
           {/* Repère de la dépense totale : un trait fin en `accent`, la couleur de ce qui est
@@ -148,10 +144,8 @@ export default function AlimentationScreen() {
       {/* Dépliée, contrairement à l'objectif juste au-dessus : la répartition est la moitié de la
             réponse de cet écran, et un total sans sa répartition se lit comme un chiffre à
             respecter plutôt que comme une assiette à composer. */}
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[6px]">
-          Comment répartir ces calories
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-[6px]">Comment répartir ces calories</TitreCarte>
         <Text className="font-sans mb-4 text-base leading-[21px] text-muted">
           Des repères, pas des règles. Le plus important reste le total de la journée.{' '}
           {proteinBasisNote(metrics)}
@@ -180,9 +174,9 @@ export default function AlimentationScreen() {
               <Text className="font-sans mb-[6px] text-small leading-[18px] text-muted">
                 {m.hint}
               </Text>
-              <View className="h-[6px] overflow-hidden rounded-[3px] bg-gauge-track">
+              <View className="h-2 overflow-hidden rounded-full bg-gauge-track">
                 <View
-                  className="h-full rounded-[3px]"
+                  className="h-full rounded-full"
                   style={{ width: `${m.pct}%`, backgroundColor: m.color }}
                 />
               </View>

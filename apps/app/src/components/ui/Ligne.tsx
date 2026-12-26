@@ -6,7 +6,8 @@ import { cx } from './primitives';
 /**
  * La ligne « libellé à gauche, valeur à droite », et sa pile.
  *
- * C'est le second motif de la refonte, après le cadran, et il revient sur quatre écrans : la
+ * C'est le second motif de l'interface, après le bloc de réponse, et il revient sur quatre
+ * pages : la
  * décomposition de la dépense, la tendance de poids face au rythme prévu, le catalogue de gestes
  * du quotidien, les exercices d'une séance. Il remplace les tuiles `StatTile` empilées, qui
  * répondaient à la même question — comparer quelques valeurs de même nature — en occupant trois

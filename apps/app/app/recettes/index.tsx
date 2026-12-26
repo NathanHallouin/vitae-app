@@ -156,7 +156,7 @@ export default function RecettesIndex() {
                           repli={false}
                         />
                       ) : null}
-                      <View className="px-[18px] py-4">
+                      <View className="px-5 py-5">
                         {/* Le titre de la carte est celui de la recette : un niveau 2 sous le
                           « Recettes » de la page, ce qui donne un sommaire parcourable. */}
                         <Titre

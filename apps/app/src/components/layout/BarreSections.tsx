@@ -1,39 +1,40 @@
-import { RESULT_PAGES, SECTIONS, sectionDe } from '@vitae/core/nav';
+import { SECTIONS, sectionDe } from '@vitae/core/nav';
 import { Link, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useTopNav } from '@/components/layout/ResultTabs';
 import Icon from '@/components/ui/Icon';
-import { MAX_CONTENT } from '@/components/ui/Page';
 import { cx } from '@/components/ui/primitives';
+import { useNavEnHaut } from '@/lib/largeur';
 import { useMarges } from '@/lib/marges';
 import { versRoute } from '@/lib/route';
 import { usePalette } from '@/theme/palette';
 
 /**
- * La barre du bas : quatre sections, et le seul niveau de navigation qui soit permanent.
+ * La barre du bas : quatre entrées, et la seule navigation permanente d'un téléphone.
  *
  * Elle vit dans la **racine** de l'application et non dans le navigateur d'onglets, ce qui n'est
  * pas un détail : les recettes et le cours sont des routes de la pile, et une barre portée par les
- * onglets aurait disparu dès qu'on ouvre une fiche de recette — laissant l'écran sans aucun chemin
- * de retour, puisque l'en-tête ne porte plus rien. Le navigateur d'onglets reste en place pour ce
- * qu'il fait de mieux : garder cinq écrans montés, donc instantanés.
+ * onglets disparaîtrait dès qu'on ouvre une fiche de recette — laissant l'écran sans chemin de
+ * retour.
  *
- * Au-dessus de `NAV_BREAKPOINT`, elle disparaît au profit des mêmes sections posées dans
- * l'en-tête. L'argument qui les en chasse — le haut de l'écran est hors de portée du pouce — ne
- * vaut que pour un téléphone ; sur un écran de bureau, le bas de la fenêtre est au contraire
- * l'endroit le plus éloigné du regard comme du curseur.
+ * L'entrée courante se reconnaît à trois choses à la fois : la pastille jaune derrière son icône,
+ * la graisse de son libellé et sa couleur. La couleur seule ne marquerait rien pour qui ne la
+ * distingue pas.
  *
- * Elle ne s'affiche pas sur l'accueil : c'est une page de présentation, hors de toute section, et
- * la première chose qu'on y fait est de choisir par où commencer.
+ * « Aujourd'hui » ramène toujours à l'écran d'arrivée, y compris depuis une de ses pages de
+ * détail. Elle a rouvert un temps le dernier écran vu ; c'était juste quand les quatre écrans
+ * étaient des onglets de même rang, et faux depuis qu'ils s'ouvrent depuis un écran qui les
+ * résume — une entrée de barre qui mène ailleurs que là où elle dit ne s'apprend pas.
+ *
+ * Au-dessus de `NAV_BREAKPOINT`, elle se retire au profit des mêmes sections dans l'en-tête. Elle
+ * ne s'affiche pas non plus sur l'accueil : c'est une page de présentation, hors de toute section.
  */
 export default function BarreSections() {
   const pathname = usePathname();
-  const haut = useTopNav();
+  const haut = useNavEnHaut();
   const marges = useMarges();
+  const palette = usePalette();
 
   const section = sectionDe(pathname);
-  const dernier = useDernierChiffre(pathname);
 
   if (haut || !section) return null;
 
@@ -41,39 +42,43 @@ export default function BarreSections() {
     <View
       role="navigation"
       aria-label="Sections"
-      className="border-t border-divider bg-surface"
+      className="bg-bg px-2 pt-1"
       // Le geste de retour d'iOS et la barre de navigation d'Android passent sous la barre : sans
       // ce dégagement, la dernière entrée touchée déclencherait l'un ou l'autre.
       style={{ paddingBottom: marges.bas }}
     >
-      <View
-        className="w-full flex-row self-center px-1"
-        style={{ maxWidth: MAX_CONTENT }}
-        accessibilityRole="tablist"
-      >
+      <View className="mb-2 flex-row rounded-[30px] bg-surface p-1">
         {SECTIONS.map((s) => {
           const actif = section.cle === s.cle;
-          // « Mes chiffres » rouvre le dernier écran de résultats vu : la section garde sa place,
-          // comme un onglet de navigateur garde la sienne. Y revenir toujours sur Métabolisme
-          // ferait perdre à chaque aller-retour ce qu'on était en train de lire.
-          const href = s.cle === 'chiffres' ? dernier : s.racine;
 
           return (
-            <Link key={s.cle} href={versRoute(href)} asChild>
+            <Link key={s.cle} href={versRoute(s.racine)} asChild>
               <Pressable
-                accessibilityRole="tab"
-                accessibilityState={{ selected: actif }}
+                accessibilityRole="link"
+                aria-current={actif ? 'page' : undefined}
                 accessibilityLabel={s.label}
-                // 48 points de haut : la cible tactile minimale, et la hauteur en dessous de
-                // laquelle une barre du bas se touche de travers sur un téléphone tenu d'une main.
-                className="min-h-12 flex-1 items-center justify-center gap-[3px] py-2"
+                // 52 points de haut : au-dessus de la cible tactile minimale, et la hauteur en
+                // dessous de laquelle une barre du bas se touche de travers d'une seule main.
+                className="min-h-[52px] flex-1 items-center justify-center gap-[2px] py-[6px]"
               >
-                <SectionIcone nom={s.icon} actif={actif} />
+                <View
+                  className={cx(
+                    'h-[30px] w-[52px] items-center justify-center rounded-full',
+                    actif && 'bg-soleil',
+                  )}
+                >
+                  <Icon
+                    name={s.icon}
+                    size={21}
+                    color={actif ? palette.surSoleil : palette.muted2}
+                  />
+                </View>
                 <Text
                   numberOfLines={1}
+                  // L'approche resserrée fait tenir « Comprendre » dans un quart de 320 points.
                   className={cx(
-                    'text-caption',
-                    actif ? 'font-sans-medium text-primary-ink' : 'font-sans text-muted2',
+                    'text-micro tracking-[-0.2px]',
+                    actif ? 'font-sans-bold text-ink' : 'font-sans-medium text-muted2',
                   )}
                 >
                   {s.label}
@@ -85,31 +90,4 @@ export default function BarreSections() {
       </View>
     </View>
   );
-}
-
-function SectionIcone({ nom, actif }: { nom: Parameters<typeof Icon>[0]['name']; actif: boolean }) {
-  const palette = usePalette();
-  return (
-    <Icon name={nom} size={actif ? 21 : 20} color={actif ? palette.primaryInk : palette.muted2} />
-  );
-}
-
-/**
- * Le dernier écran de résultats visité, retenu pour toute la session.
- *
- * Un état plutôt qu'une lecture du navigateur d'onglets : celui-ci connaît bien son onglet
- * courant, mais la barre a besoin de la réponse même quand on est ailleurs — sur une recette, sur
- * une notion — c'est-à-dire précisément quand le navigateur d'onglets n'est plus à l'écran.
- *
- * Volontairement non persisté : rouvrir l'application ne relève pas de la même question, et c'est
- * `destinationAuDemarrage` qui y répond, en regardant ce qui a changé depuis la dernière fois.
- */
-function useDernierChiffre(pathname: string): string {
-  const [dernier, setDernier] = useState(RESULT_PAGES[0].href);
-
-  useEffect(() => {
-    if (RESULT_PAGES.some((p) => p.href === pathname)) setDernier(pathname);
-  }, [pathname]);
-
-  return dernier;
 }

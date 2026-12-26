@@ -40,9 +40,7 @@ function bloc(palette: Palette, indent = '  '): string {
  * la taille, elle, serait remplacée. Et une classe `text-xl` hors échelle ne produit plus rien, au
  * lieu de produire une taille que personne n'a choisie.
  *
- * `RADII.gauge` est volontairement absent : ce n'est pas un rayon de coin mais l'épaisseur de l'arc
- * du cadran, lue par `Cadran.tsx` seul. L'ajouter créerait une classe `rounded-gauge` de 22 px qui ne
- * veut rien dire, et que quelqu'un finirait par employer.
+ * Les rayons sont larges à dessein : la forme ronde est la moitié de l'identité, avec la couleur.
  */
 function echelle(): string {
   const px = (prefixe: string, table: Record<string, number>) =>
@@ -52,7 +50,7 @@ function echelle(): string {
     '@theme {',
     '  --text-*: initial;',
     ...px('text', FONT_SIZES),
-    ...px('radius', { card: RADII.card, control: RADII.control }),
+    ...px('radius', RADII),
     '}',
   ].join('\n');
 }

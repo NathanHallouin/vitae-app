@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import Icon, { type IconName } from '@/components/ui/Icon';
-import Overline from '@/components/ui/Overline';
 import { Card, cx } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import type { StoredTheme } from '@/lib/store';
 import { useColorMode } from '@/theme/ColorMode';
 import { usePalette } from '@/theme/palette';
@@ -34,10 +34,8 @@ export default function ApparenceCard() {
   ];
 
   return (
-    <Card className="px-[18px] py-4">
-      <Overline niveau={2} className="mb-1">
-        Apparence
-      </Overline>
+    <Card className="px-5 py-5">
+      <TitreCarte className="mb-1">Apparence</TitreCarte>
       <Text className="font-sans mb-4 text-base leading-[22px] text-muted">
         Le thème sombre reprend la même maquette en lavande plutôt qu’en indigo : ce n’est pas la
         version claire assombrie, les contrastes ont été repris un par un. Votre choix est retenu

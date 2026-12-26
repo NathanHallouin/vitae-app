@@ -18,8 +18,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import Icon from '@/components/ui/Icon';
-import Overline from '@/components/ui/Overline';
 import { Card, cx } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { appliquerRappels, RAPPELS_DISPONIBLES } from '@/lib/rappels';
 import { usePalette } from '@/theme/palette';
 
@@ -135,12 +135,10 @@ export default function RappelsCard() {
   const suivante = plageSuivante(config.plages);
 
   return (
-    <Card taille className="px-[18px] py-4">
+    <Card taille className="px-5 py-5">
       <View className="flex-row items-start justify-between gap-4">
         <View className="min-w-0 flex-1">
-          <Overline niveau={2} className="mb-1">
-            Me rappeler de bouger
-          </Overline>
+          <TitreCarte className="mb-1">Me rappeler de bouger</TitreCarte>
           <Text className="font-sans text-base leading-[22px] text-muted">
             Une invitation discrète à vous lever, à intervalle régulier, sur les plages horaires que
             vous choisissez. Silencieuse, sans vibration, et calculée sur votre téléphone : rien
@@ -295,14 +293,12 @@ function RappelsAilleurs() {
   const palette = usePalette();
 
   return (
-    <Card className="flex-row items-start gap-4 px-[18px] py-4">
+    <Card className="flex-row items-start gap-4 px-5 py-5">
       <View className="size-10 flex-none items-center justify-center rounded-full bg-primary-tint">
         <Icon name="cloche" size={20} color={palette.primaryInk} />
       </View>
       <View className="min-w-0 flex-1">
-        <Overline niveau={2} className="mb-1">
-          Me rappeler de bouger
-        </Overline>
+        <TitreCarte className="mb-1">Me rappeler de bouger</TitreCarte>
         <Text className="font-sans text-base leading-[22px] text-muted">
           Une invitation discrète à vous lever, sur les plages horaires de votre choix. Ce réglage
           n’existe que dans l’application iOS et Android : un rappel envoyé par un navigateur ne

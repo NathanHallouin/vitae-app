@@ -89,7 +89,7 @@ export function dernierePesee(historique: Pesee[]): Pesee | null {
 /**
  * Depuis quand date une pesée, en toutes lettres : « aujourd'hui », « hier », « il y a 5 jours ».
  *
- * L'unité du cadran de l'écran « Mon poids » est « kg · il y a 2 jours » : la fraîcheur de la
+ * L'unité du bloc de la page « Mon poids » est « kg · il y a 2 jours » : la fraîcheur de la
  * mesure appartient à la mesure. Une date absolue y demanderait un calcul mental à chaque
  * consultation, alors que la seule question posée est « est-ce que je me suis pesé récemment ».
  *

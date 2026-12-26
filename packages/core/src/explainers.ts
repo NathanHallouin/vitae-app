@@ -1,5 +1,5 @@
 /**
- * Les textes d'explication des quatre écrans de résultats.
+ * Les textes d'explication des quatre pages de détail.
  *
  * Ils étaient écrits en JSX, une fois par écran. Les recopier dans l'application native aurait
  * fait huit versions du même propos, à corriger deux par deux : le jour où l'on affine la phrase
@@ -40,10 +40,12 @@ export interface Explainer {
   /** titre de la section, en tête de carte */
   title: string;
   /**
-   * L'écran de résultats dont ce chapitre explique les chiffres.
+   * La page de détail dont ce chapitre explique les chiffres.
    *
    * La notion se lit sans profil — c'est la règle de tous ces textes — mais elle a bien un écran
-   * où l'appliquer, et le cours y renvoie : « Voir sur l'écran Ce que je mange ».
+   * où l'appliquer, et le cours y renvoie : « Voir la page Manger ». Le libellé est celui de
+   * `PAGES_DETAIL` — un test de `cours.test.ts` le tient, parce qu'il avait survécu une fois au
+   * renommage d'un écran.
    */
   ecran: { href: string; label: string };
   /**
@@ -55,29 +57,20 @@ export interface Explainer {
    */
   fil: string;
   items: ExplainerItem[];
-  /**
-   * L'écran suivant dans la progression.
-   *
-   * Les quatre écrans de résultats se lisent dans l'ordre : ce que le corps dépense, ce que ça
-   * change dans l'assiette, où cela mène, et ce que le mouvement peut prendre en charge. Le dire à
-   * la fin de chaque carte transforme quatre blocs indépendants en un seul parcours.
-   */
-  suite: { href: string; label: string };
 }
 
 export const METABOLISME_EXPLAINER: Explainer = {
   slug: 'comprendre-ces-chiffres',
   title: 'Comprendre ces chiffres',
-  ecran: { href: '/metabolisme', label: 'Mon métabolisme' },
+  ecran: { href: '/metabolisme', label: 'D’où viennent mes chiffres' },
   fil: 'Quatre questions, dans l’ordre où elles se posent : ce que ce chiffre mesure, d’où il sort, ce qui le fait varier d’une personne à l’autre, et ce que l’IMC ne dit pas.',
-  suite: { href: '/alimentation', label: 'Ce que ces chiffres changent dans l’assiette' },
   items: [
     {
       slug: 'metabolisme-de-base',
       titre: 'Le métabolisme de base, c’est quoi ?',
       resume: 'L’énergie que vous dépensez sans rien faire : la plus grosse part du total.',
       texte:
-        'C’est l’énergie que votre corps consomme sans rien faire : faire battre le cœur, respirer, maintenir la température, renouveler les cellules. Même immobile une journée entière, vous en dépensez l’essentiel. Sa part de la dépense totale va d’environ 55 % chez quelqu’un de très actif à près de 80 % chez quelqu’un d’assis toute la journée : moins on bouge, plus elle pèse lourd. Votre chiffre à vous est sur l’écran « Mon métabolisme ».',
+        'C’est l’énergie que votre corps consomme sans rien faire : faire battre le cœur, respirer, maintenir la température, renouveler les cellules. Même immobile une journée entière, vous en dépensez l’essentiel. Sa part de la dépense totale va d’environ 55 % chez quelqu’un de très actif à près de 80 % chez quelqu’un d’assis toute la journée : moins on bouge, plus elle pèse lourd. Votre chiffre à vous est sur la page « D’où viennent mes chiffres ».',
     },
     {
       slug: 'comment-il-est-calcule',
@@ -106,9 +99,8 @@ export const METABOLISME_EXPLAINER: Explainer = {
 export const ALIMENTATION_EXPLAINER: Explainer = {
   slug: 'comprendre-ces-reperes',
   title: 'Comprendre ces repères',
-  ecran: { href: '/alimentation', label: 'Ce que je mange' },
+  ecran: { href: '/alimentation', label: 'Manger' },
   fil: 'D’abord pourquoi une fourchette plutôt qu’un chiffre précis, puis les trois macronutriments par ordre d’importance, et enfin ce qui rend un déficit tenable sur la durée.',
-  suite: { href: '/poids', label: 'Où ces repères vous mènent, et en combien de temps' },
   items: [
     {
       slug: 'pourquoi-une-fourchette',
@@ -146,7 +138,6 @@ export const POIDS_EXPLAINER: Explainer = {
   title: 'À quoi vous attendre en chemin',
   ecran: { href: '/poids', label: 'Mon poids' },
   fil: 'Quatre choses que la courbe ne montre pas, dans l’ordre où elles arrivent : les variations d’un jour à l’autre, les premières semaines, le palier, puis le moment de tout recalculer.',
-  suite: { href: '/bouger', label: 'Ce que le mouvement peut prendre en charge' },
   items: [
     {
       slug: 'la-balance-varie',
@@ -184,7 +175,6 @@ export const BOUGER_EXPLAINER: Explainer = {
   title: 'Deux leviers, qu’on confond souvent',
   ecran: { href: '/bouger', label: 'Bouger' },
   fil: 'Les deux leviers l’un après l’autre, puis pourquoi ils ne s’additionnent pas, et enfin les repères officiels pour se situer.',
-  suite: { href: '/recettes', label: 'Des recettes pour tenir ces repères' },
   items: [
     {
       slug: 'le-mouvement-du-quotidien',

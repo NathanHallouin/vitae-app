@@ -12,7 +12,8 @@
  */
 
 /**
- * En natif, l'application s'ouvre là où quelque chose est à faire — voir
- * `destinationAuDemarrage` dans `@vitae/core/nav`.
+ * En natif, l'application s'ouvre sur « Aujourd'hui » (`ROUTE_JOUR`), toujours : une arrivée qui
+ * change d'un jour à l'autre ne s'apprend pas. Ce qui varie est ce que cet écran souligne — voir
+ * `appelDuJour` dans `@vitae/core/nav`.
  */
 export const REDIRIGE_AU_DEMARRAGE = true;

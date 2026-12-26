@@ -12,8 +12,8 @@ import { Text, View } from 'react-native';
 import CourbePoids from '@/components/screens/CourbePoids';
 import IllustrationPesee from '@/components/ui/illustrations/IllustrationPesee';
 import { Ligne, Lignes } from '@/components/ui/Ligne';
-import Overline from '@/components/ui/Overline';
 import { Button, Card, NumberField } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { useProfile } from '@/state/ProfileProvider';
 
 /** Ce que les deux boutons de l'écran ouvrent ; `null` = ni l'un ni l'autre. */
@@ -26,16 +26,16 @@ export type VueSuivi = 'peser' | 'historique' | null;
  * constater. C'est ce que cette carte apporte, et c'est aussi la seule raison qu'a l'application
  * d'être rouverte : les chiffres du métabolisme, eux, ne se demandent qu'une fois.
  *
- * Depuis la refonte, elle est en trois morceaux plutôt qu'en un, et c'est ce que le cadran a
- * imposé. La réponse de l'écran est en haut, dans l'arc ; une carte de saisie posée juste en
+ * Elle est en trois morceaux plutôt qu'en un, et c'est le bloc de réponse qui l'impose. La
+ * réponse de la page est en haut, dans le bloc ; une carte de saisie posée juste en
  * dessous entrait en concurrence avec elle, et la liste des pesées repoussait la projection
  * — pourtant la raison d'être de l'écran — sous la ligne de flottaison.
  *
  * — **La saisie et l'historique sont fermés par défaut**, ouverts par les deux boutons sous le
- *   cadran. Ce sont deux gestes ponctuels : on se pèse une fois par semaine, on relit sa liste
+ *   bloc. Ce sont deux gestes ponctuels : on se pèse une fois par semaine, on relit sa liste
  *   encore moins souvent.
  * — **La tendance, elle, reste toujours visible.** C'est une lecture, pas un geste, et c'est ce
- *   que l'arc au-dessus donne envie de vérifier.
+ *   que la jauge au-dessus donne envie de vérifier.
  *
  * Les deux panneaux fermés restent dans le document (`display: 'none'`, jamais un rendu
  * conditionnel), comme partout ailleurs : c'est ce qui les laisse dans le HTML livré.
@@ -76,10 +76,8 @@ export default function SuiviCard({ cible, vue }: { cible?: number; vue: VueSuiv
   return (
     <>
       <View style={{ display: vue === 'peser' ? 'flex' : 'none' }}>
-        <Card className="px-[18px] py-4">
-          <Overline niveau={2} className="mb-[10px]">
-            Ma pesée du jour
-          </Overline>
+        <Card className="px-5 py-5">
+          <TitreCarte className="mb-[10px]">Ma pesée du jour</TitreCarte>
           <View className="flex-row items-end gap-3">
             <View className="min-w-0 flex-1">
               <NumberField
@@ -115,10 +113,8 @@ export default function SuiviCard({ cible, vue }: { cible?: number; vue: VueSuiv
       </View>
 
       <View style={{ display: vue === 'historique' ? 'flex' : 'none' }}>
-        <Card className="px-[18px] py-4">
-          <Overline niveau={2} className="mb-[10px]">
-            Toutes mes pesées
-          </Overline>
+        <Card className="px-5 py-5">
+          <TitreCarte className="mb-[10px]">Toutes mes pesées</TitreCarte>
 
           {/* Tant qu'une seule pesée ne fait pas une courbe, l'image tient la place et dit ce qui
               manque : la répétition, pas la balance. */}
@@ -167,10 +163,8 @@ export default function SuiviCard({ cible, vue }: { cible?: number; vue: VueSuiv
         </Card>
       </View>
 
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[10px]">
-          Ce que disent vos pesées
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-[10px]">Ce que disent vos pesées</TitreCarte>
 
         <Lignes>
           <Ligne

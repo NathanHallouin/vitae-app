@@ -21,6 +21,7 @@ import {
   routeNotion,
   TOTAL_NOTIONS,
 } from './cours';
+import { PAGES_DETAIL } from './nav';
 
 describe('les seize notions', () => {
   /**
@@ -204,12 +205,62 @@ describe('encartDeLEcran', () => {
     expect(encart?.contexte).toBe(CONTEXTE_PROGRESSION);
   });
 
+  /**
+   * « Aujourd'hui » rassemble les quatre pages : son encart peut venir de n'importe laquelle, et
+   * c'est le drapeau le plus inattendu qui passe.
+   */
+  test('« Aujourd’hui » lève les drapeaux des quatre pages, le plus inattendu d’abord', () => {
+    const encart = encartDeLEcran(
+      '/aujourdhui',
+      { imcHorsNorme: true, fourchetteRelevee: true, tendanceEcartee: true },
+      [],
+    );
+    expect(encart?.source).toBe('drapeau');
+    expect(encart?.notion.slug).toBe(NOTION_PAR_DRAPEAU.tendanceEcartee);
+  });
+
+  test('« Aujourd’hui » ne lève pas le poids périmé : la carte « Mon poids » le dit déjà', () => {
+    const encart = encartDeLEcran('/aujourdhui', { poidsPerime: true }, []);
+    expect(encart?.source).toBe('progression');
+  });
+
+  test('tout drapeau d’une page de détail peut remonter sur « Aujourd’hui », sauf le poids périmé', () => {
+    const duJour = new Set(DRAPEAUX_PAR_ECRAN['/aujourdhui']);
+    for (const [ecran, drapeaux] of Object.entries(DRAPEAUX_PAR_ECRAN)) {
+      if (ecran === '/aujourdhui') continue;
+      for (const d of drapeaux) {
+        if (d !== 'poidsPerime') expect(duJour.has(d)).toBe(true);
+      }
+    }
+  });
+
   test('la table des écrans ne cite que des drapeaux connus', () => {
     for (const drapeaux of Object.values(DRAPEAUX_PAR_ECRAN)) {
       for (const d of drapeaux) {
         expect(NOTION_PAR_DRAPEAU[d]).toBeDefined();
         expect(CONTEXTE_PAR_DRAPEAU[d]).toBeDefined();
       }
+    }
+  });
+});
+
+describe('le cours et le parcours', () => {
+  /**
+   * Chaque chapitre renvoie à la page où ses chiffres s'appliquent. Le libellé de ce renvoi est
+   * celui de la page elle-même : écrit une seconde fois dans le chapitre, il avait gardé l'ancien
+   * nom d'un écran après son renommage.
+   */
+  test('chaque chapitre renvoie à une page de détail, sous le nom qu’elle porte', () => {
+    for (const chapitre of CHAPITRES) {
+      const page = PAGES_DETAIL.find((p) => p.href === chapitre.ecran.href);
+      expect(page).toBeDefined();
+      expect(chapitre.ecran.label).toBe(page?.label ?? '');
+    }
+  });
+
+  test('aucune notion ne cite un écran sous un nom qu’il ne porte plus', () => {
+    for (const n of NOTIONS) {
+      expect(`${n.resume} ${n.texte}`).not.toMatch(/« Mon métabolisme »|« Ce que je mange »/);
     }
   });
 });

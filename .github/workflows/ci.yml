@@ -2,7 +2,7 @@
 #
 # L'ordre n'est pas indifférent : `bun run generate` vient en premier, parce que le reste en
 # dépend. `recettes.generated.ts` est importé par les écrans, et la feuille de jetons est lue par
-# NativeWind — sans eux, la vérification de types échoue pour une raison qui n'a rien à voir avec
+# Uniwind — sans eux, la vérification de types échoue pour une raison qui n'a rien à voir avec
 # le code écrit.
 #
 # La CI est le seul endroit où le dépôt est vu tel qu'il est cloné. Une machine de développement
@@ -47,14 +47,16 @@ jobs:
         run: bun run typecheck
 
       - name: Tests
-        run: bun test packages
+        # `bun run test` et non `bun test packages` : l'adaptateur de stockage du site a ses tests
+        # dans `apps/app/src`, et ils ne tournaient pas ici.
+        run: bun run test
 
       - name: Export du site
         run: bun run --cwd apps/app export:web
 
       - name: Le thème sombre survit à la compilation native
         # Les variables sombres étaient absentes du paquet Android — pas fausses, absentes — parce
-        # que le compilateur de NativeWind lit la feuille dans l'ordre et rencontrait `.dark:root`
+        # que le compilateur de styles natif lit la feuille dans l'ordre et rencontrait `.dark:root`
         # avant d'avoir appris que « dark » est une classe. Le site marchait, un navigateur
         # n'utilisant pas ce compilateur : typage, tests, CI, export web, tout était vert.
         #
@@ -93,7 +95,7 @@ jobs:
           # L'accueil en premier : c'est la page la plus visitée, et celle qui est sortie vide
           # le jour où `/` n'était qu'une redirection.
           verifie index.html 'Combien votre corps'
-          verifie metabolisme.html 'Mon métabolisme'
+          verifie metabolisme.html 'D’où viennent mes chiffres'
           verifie recettes/index.html 'Recettes'
 
           # Le cours porte désormais les seize notions, une par route. C'est la seule famille de
@@ -103,10 +105,15 @@ jobs:
           verifie comprendre/comment-il-est-calcule.html 'Par l’équation de Mifflin-St Jeor'
           verifie comprendre/les-seances.html 'une séance de renforcement en dépense'
 
-          # Les écrans de résultats, eux, ne portent plus les explications : ils finissent par le
-          # renvoi vers l'écran suivant, qui est ce qui fait des quatre onglets un parcours.
-          verifie metabolisme.html 'Ce que ces chiffres changent dans l’assiette'
-          verifie bouger.html 'Des recettes pour tenir ces repères'
+          # Les pages de détail ne portent pas les explications : elles finissent par le renvoi
+          # vers la page suivante, qui est ce qui fait de quatre pages un parcours. L'ordre vient
+          # de `PAGES_DETAIL` : manger, bouger, le poids, puis d'où viennent les chiffres — et la
+          # dernière ramène au point de départ.
+          verifie alimentation.html 'La suite'
+          verifie alimentation.html 'href="/bouger"'
+          verifie bouger.html 'href="/poids"'
+          verifie poids.html 'href="/metabolisme"'
+          verifie metabolisme.html 'Revenir à Aujourd’hui'
           # Les réglages : le site y dit pourquoi les rappels de mouvement n'existent vraiment que
           # dans l'application.
           verifie reglages.html 'ne sonne que si l’onglet est resté ouvert'
@@ -170,22 +177,22 @@ jobs:
 
           # La navigation est faite de vrais liens, et elle est dans le HTML livré : c'est par elle
           # qu'un moteur passe d'une page à l'autre. Les quatre sections sur tout écran qui en fait
-          # partie, et le second niveau sur les quatre écrans de résultats.
-          for page in metabolisme.html recettes/index.html comprendre/index.html profil.html; do
-            for cible in /metabolisme /recettes /comprendre /profil; do
+          # partie, pages de détail comprises. Il n'y a plus de second niveau.
+          for page in aujourdhui.html metabolisme.html recettes/index.html comprendre/index.html profil.html; do
+            for cible in /aujourdhui /recettes /comprendre /profil; do
               grep -q "<a [^>]*href=\"$cible\"" "apps/app/dist/$page" \
                 || { echo "$page : la barre des sections ne lie pas $cible"; exit 1; }
             done
           done
-          for cible in /alimentation /poids /bouger; do
-            grep -q "<a [^>]*href=\"$cible\"" apps/app/dist/metabolisme.html \
-              || { echo "le second niveau ne lie pas $cible"; exit 1; }
-          done
 
-          # L'en-tête ne porte plus que la marque : une commande qui y reviendrait serait hors de
-          # portée du pouce, et rétrécirait la marque jusqu'à la tronquer.
+          # « Aujourd'hui » n'a de contenu que pour qui a un profil : elle ne doit pas être indexée.
+          grep -q 'name="robots" content="noindex' apps/app/dist/aujourdhui.html \
+            || { echo "aujourdhui.html est indexable"; exit 1; }
+
+          # Les réglages se cherchent dans le profil : un lien direct depuis la navigation ferait
+          # une cinquième entrée.
           if grep -q '<a [^>]*href="/reglages"' apps/app/dist/recettes/index.html; then
-            echo "une commande de réglage est revenue dans l'en-tête"
+            echo "une commande de réglage est revenue dans la navigation"
             exit 1
           fi
 
@@ -240,8 +247,8 @@ jobs:
         # écran réimporte le paquet au lieu de passer par `src/lib/polices.ts`, tout revient — et
         # rien ne le signalerait, l'application ayant exactement le même aspect.
         #
-        # Trois coupes depuis la refonte « Cadran », contre cinq : une seule famille porte les
-        # titres, les libellés et les chiffres.
+        # Trois coupes d'une seule famille, la Bricolage Grotesque : texte, libellés, titres et
+        # chiffres.
         run: |
           embarquees=$(find apps/app/dist/assets -name "*.ttf" | wc -l)
           [ "$embarquees" = "0" ] \
@@ -253,7 +260,7 @@ jobs:
           [ "$(find apps/app/dist/polices -name "*.ttf" | wc -l)" = "0" ] \
             || { echo "des TTF entiers sont livrés au site"; exit 1; }
 
-          for coupe in SpaceGrotesk_400Regular SpaceGrotesk_700Bold; do
+          for coupe in BricolageGrotesque_400Regular BricolageGrotesque_800ExtraBold; do
             grep -q "rel=\"preload\"[^>]*$coupe.woff2" apps/app/dist/index.html \
               || { echo "$coupe n'est pas préchargée"; exit 1; }
           done
@@ -262,7 +269,7 @@ jobs:
           #
           # `if` et non `grep && exit` : le shell de la CI s'arrête au premier échec, et un `grep`
           # qui ne trouve rien — le cas nominal ici — sortirait 1 et ferait échouer l'étape.
-          if grep -q 'rel="preload"[^>]*SpaceGrotesk_500Medium.woff2' apps/app/dist/index.html; then
+          if grep -q 'rel="preload"[^>]*BricolageGrotesque_600SemiBold.woff2' apps/app/dist/index.html; then
             echo "la coupe des libellés est préchargée à tort"
             exit 1
           fi
@@ -331,10 +338,10 @@ jobs:
         # La vérification ne portait que sur les recettes. Elle porte désormais sur **tous** les
         # fichiers engendrés, parce que le défaut qu'elle attrape est le même : une source
         # modifiée sans que sa copie suive, et rien pour le signaler. C'est exactement ce qui
-        # était arrivé à l'échelle typographique, recopiée à la main dans `tailwind.config.js`
+        # était arrivé à l'échelle typographique, recopiée à la main dans la configuration de Tailwind
         # pendant que `tokens.ts` se déclarait source unique.
         run: |
-          engendres=$(git ls-files | grep -E '\.generated\.|tailwind\.generated\.js')
+          engendres=$(git ls-files | grep -E '\.generated\.')
           if ! git diff --quiet -- $engendres; then
             echo "Des fichiers engendrés ne correspondent plus à leur source."
             echo "Lancer 'bun run generate' et committer le résultat."

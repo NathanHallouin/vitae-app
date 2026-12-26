@@ -2,11 +2,11 @@ import { kcal } from '@vitae/core/format';
 import type { NeatPlan } from '@vitae/core/neat';
 import { Text, View } from 'react-native';
 import Fiche from '@/components/ui/Fiche';
-import Overline from '@/components/ui/Overline';
 import { TileRow } from '@/components/ui/Page';
 import { Bullet, Card } from '@/components/ui/primitives';
 import Repliable from '@/components/ui/Repliable';
 import StatTile from '@/components/ui/StatTile';
+import TitreCarte from '@/components/ui/TitreCarte';
 
 /**
  * Le mouvement du quotidien, présenté séparément des séances.
@@ -26,10 +26,8 @@ export default function NeatCard({ neat }: { neat: NeatPlan }) {
 
   return (
     <View className="gap-3">
-      <Card className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[6px]">
-          Ce que votre quotidien dépense déjà
-        </Overline>
+      <Card className="px-5 py-5">
+        <TitreCarte className="mb-[6px]">Ce que votre quotidien dépense déjà</TitreCarte>
         <Text className="font-sans mb-[14px] text-base leading-[21px] text-muted">{neat.lead}</Text>
 
         <TileRow>
@@ -53,10 +51,8 @@ export default function NeatCard({ neat }: { neat: NeatPlan }) {
         </Text>
       </Card>
 
-      <Card taille className="px-[18px] py-4">
-        <Overline niveau={2} className="mb-[6px]">
-          Les gestes qui paient, chez vous
-        </Overline>
+      <Card taille className="px-5 py-5">
+        <TitreCarte className="mb-[6px]">Les gestes qui paient, chez vous</TitreCarte>
         <Text className="font-sans mb-2 text-base leading-[21px] text-muted">
           Des gestes à répéter tous les jours, y compris les jours de séance, chiffrés pour votre
           poids. Aucun ne demande de récupération : contrairement à une séance, ils se cumulent sans

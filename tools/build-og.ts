@@ -13,7 +13,7 @@
  * et l'écart passerait inaperçu jusqu'à ce que quelqu'un partage un lien. On écrit donc une
  * configuration fontconfig qui ne désigne que les deux fichiers du projet.
  *
- * Depuis la refonte « Cadran », ces deux fichiers sont deux coupes d'une même famille : fontconfig
+ * Ces deux fichiers sont deux coupes d'une même famille : fontconfig
  * ne sait pas choisir une graisse dans un dossier, il choisit une famille. Les deux sont donc
  * déposées sous des noms de famille distincts — `Vitae Titre` et `Vitae Texte` — plutôt que sous
  * le nom réel de la police, faute de quoi les deux `<text>` sortiraient dans la même graisse.
@@ -51,14 +51,14 @@ async function preparerPolices(): Promise<string> {
   await mkdir(polices, { recursive: true });
   await mkdir(path.join(CACHE, 'cache'), { recursive: true });
 
-  const source = path.join(RACINE, 'node_modules/@expo-google-fonts/space-grotesk');
+  const source = path.join(RACINE, 'node_modules/@expo-google-fonts/bricolage-grotesque');
   await Bun.write(
     Bun.file(path.join(polices, 'VitaeTitre.ttf')),
-    Bun.file(path.join(source, '700Bold/SpaceGrotesk_700Bold.ttf')),
+    Bun.file(path.join(source, '800ExtraBold/BricolageGrotesque_800ExtraBold.ttf')),
   );
   await Bun.write(
     Bun.file(path.join(polices, 'VitaeTexte.ttf')),
-    Bun.file(path.join(source, '400Regular/SpaceGrotesk_400Regular.ttf')),
+    Bun.file(path.join(source, '400Regular/BricolageGrotesque_400Regular.ttf')),
   );
 
   const conf = path.join(CACHE, 'fonts.conf');
@@ -92,9 +92,8 @@ function echapper(texte: string): string {
 /**
  * Découpe un titre en lignes qui tiennent dans la largeur.
  *
- * La largeur moyenne d'un caractère de la Space Grotesk en 700 tourne autour de 55 % de son corps
- * — un peu plus que la Fraunces qu'elle remplace, dont elle a la chasse des chiffres mais pas
- * l'étroitesse des bas-de-casse. Un mot qui dépasse seul n'est pas coupé : on préfère un
+ * La largeur moyenne d'un caractère de la Bricolage Grotesque en 800 tourne autour de 52 % de son
+ * corps ; 55 % laisse une marge, pour les titres riches en capitales. Un mot qui dépasse seul n'est pas coupé : on préfère un
  * débordement discret à une césure fautive.
  */
 function lignes(texte: string, corps: number, largeurMax: number): string[] {
@@ -123,30 +122,31 @@ const FLAMME =
 function carte({ titre, sous }: { titre: string; sous: string }): Buffer {
   // Trois crans de corps : au-delà de quatre lignes, le titre déborderait sous le sous-titre.
   const corps = titre.length > 46 ? 58 : titre.length > 28 ? 70 : 82;
-  const rendues = lignes(titre, corps, LARGEUR - 200).slice(0, 3);
+  const rendues = lignes(titre, corps, LARGEUR - 440).slice(0, 3);
   const hauteurBloc = rendues.length * corps * 1.2;
   const depart = (HAUTEUR - hauteurBloc) / 2 + corps * 0.9;
 
   const titreSvg = rendues
     .map(
       (l, i) =>
-        `<text x="100" y="${depart + i * corps * 1.2}" font-family="Vitae Titre" font-size="${corps}" fill="${LIGHT.heroText}">${echapper(l)}</text>`,
+        `<text x="100" y="${depart + i * corps * 1.2}" font-family="Vitae Titre" font-size="${corps}" fill="${LIGHT.text}">${echapper(l)}</text>`,
     )
     .join('\n  ');
 
-  // Un aplat, plus un dégradé : `heroFrom` et `heroTo` portent la même valeur depuis la refonte,
-  // et deux arrêts identiques ne feraient qu'un dégradé qui se prétend tel. La lecture se lit sur
-  // `heroFrom` seul, qui reste la couleur de l'aplat de marque.
+  // La même image que l'écran : fond crème, et le soleil qui déborde du coin supérieur droit.
   return Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${LARGEUR}" height="${HAUTEUR}">
-  <rect width="${LARGEUR}" height="${HAUTEUR}" fill="${LIGHT.heroFrom}"/>
-  <g transform="translate(100 74) scale(2.2)" fill="none" stroke="${LIGHT.heroText}" stroke-width="1.6"
+  <rect width="${LARGEUR}" height="${HAUTEUR}" fill="${LIGHT.bg}"/>
+  <circle cx="${LARGEUR - 70}" cy="40" r="250" fill="${LIGHT.tomate}"/>
+  <circle cx="${LARGEUR - 330}" cy="${HAUTEUR + 60}" r="150" fill="${LIGHT.soleil}"/>
+  <circle cx="124" cy="100" r="34" fill="${LIGHT.bloc}"/>
+  <g transform="translate(100 76) scale(2)" fill="none" stroke="${LIGHT.soleil}" stroke-width="1.8"
      stroke-linecap="round" stroke-linejoin="round">
     <path d="${FLAMME}"/>
   </g>
-  <text x="160" y="112" font-family="Vitae Texte" font-size="28" fill="${LIGHT.heroText}" opacity="0.85">Métabolisme de base</text>
+  <text x="176" y="110" font-family="Vitae Titre" font-size="28" fill="${LIGHT.text}">Métabolisme de base</text>
   ${titreSvg}
-  <text x="100" y="${HAUTEUR - 70}" font-family="Vitae Texte" font-size="30" fill="${LIGHT.heroText}" opacity="0.9">${echapper(sous)}</text>
+  <text x="100" y="${HAUTEUR - 70}" font-family="Vitae Texte" font-size="30" fill="${LIGHT.muted}">${echapper(sous)}</text>
 </svg>`,
     'utf8',
   );

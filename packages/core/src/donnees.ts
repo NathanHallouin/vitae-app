@@ -94,7 +94,7 @@ export interface EcriturePesees {
  * Enregistre une pesée, et fige le poids de départ si c'est la première.
  *
  * Le poids de départ ne se déduit pas de l'historique : la première pesée en sortirait, mais elle
- * change dès qu'on supprime une entrée, et le chemin que le cadran affiche reculerait sans que rien
+ * change dès qu'on supprime une entrée, et le chemin que la jauge affiche reculerait sans que rien
  * ne se soit passé sur la balance. Il est donc écrit une fois, à partir de ce que le métier a
  * retenu — une saisie aberrante qu'il a écartée ne doit pas devenir un point de départ.
  *

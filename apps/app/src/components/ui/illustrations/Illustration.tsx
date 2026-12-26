@@ -5,12 +5,11 @@ import { Svg } from 'react-native-svg';
 /**
  * Le cadre commun des illustrations géométriques.
  *
- * Deux familles d'images cohabitent dans cette application, et elles ne servent pas à la même
- * chose. Les **Open Doodles** de `../doodles/` sont des personnages dessinés à la main : ils
- * donnent un ton, et coûtent vingt-cinq kilo-octets de tracés chacun. Celles-ci sont
- * **géométriques**, écrites avec les primitives de `react-native-svg` et les jetons du thème :
- * elles disent quelque chose de précis sur l'écran qui les porte, pèsent quelques centaines
- * d'octets, et suivent le clair et le sombre sans qu'on ait à les redessiner.
+ * Elles sont **géométriques**, écrites avec les primitives de `react-native-svg` et les jetons du
+ * thème : elles disent quelque chose de précis sur l'écran qui les porte, pèsent quelques
+ * centaines d'octets, et suivent le clair et le sombre sans qu'on ait à les redessiner. Les
+ * personnages dessinés à la main qui les accompagnaient ont quitté l'application avec la refonte
+ * « Solaire », dont les aplats ronds portent désormais le ton.
  *
  * Trois règles tiennent la famille ensemble, et s'en écarter se voit tout de suite :
  *

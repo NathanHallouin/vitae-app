@@ -7,7 +7,7 @@ import { cx } from './primitives';
  * Sélectionnée : fond `primaryTint`, bordure et texte `primaryInk`.
  *
  * Le rôle est `radio` et non `button` : ces options vont toujours par groupe, dont un seul membre
- * est actif. C'est ce que le site n'annonçait pas correctement (voir ROADMAP.md, « ARIA des
+ * est actif. C'est ce que le site n'annonçait pas correctement (voir docs/ROADMAP.md, « ARIA des
  * groupes d'options ») ; le portage était l'occasion de ne pas reconduire le défaut.
  */
 export default function OptionButton({

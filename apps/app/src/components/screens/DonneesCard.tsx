@@ -8,8 +8,8 @@ import {
 import { lireSecours } from '@vitae/core/storage';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import Overline from '@/components/ui/Overline';
 import { Button, Card, cx } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { exporter, ouvrirUnFichier, PEUT_OUVRIR_UN_FICHIER } from '@/lib/sauvegarde';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
@@ -75,10 +75,8 @@ export default function DonneesCard() {
   };
 
   return (
-    <Card taille className="mt-4 px-[18px] py-4">
-      <Overline niveau={2} className="mb-1">
-        Mes données
-      </Overline>
+    <Card taille className="mt-4 px-5 py-5">
+      <TitreCarte className="mb-1">Mes données</TitreCarte>
       <Text className="font-sans mb-4 text-base leading-[22px] text-muted">
         Tout ce que vous saisissez reste sur cet appareil. C’est ce qui permet à l’application de ne
         rien collecter — et ce qui fait que vider les données du navigateur, ou changer de

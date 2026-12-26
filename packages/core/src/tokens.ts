@@ -4,27 +4,23 @@
  * Trois consommateurs ont besoin de ces valeurs : la feuille du site, celle de l'application
  * native, et le code natif lui-même — `react-native-svg` n'a pas de `currentColor`, la barre
  * d'onglets et la barre d'état veulent une couleur en clair. Les écrire trois fois, c'est se
- * garantir qu'un jour le bleu du site et celui de l'application ne sont plus le même bleu.
+ * garantir qu'un jour le vert du site et celui de l'application ne sont plus le même vert.
  *
- * Les deux fichiers CSS sont donc engendrés d'ici, par `bun run tokens`. Ce module ne dépend de
- * rien et ne rend rien : il ne contient que des valeurs.
+ * La feuille est donc engendrée d'ici, par `bun run tokens`. Ce module ne dépend de rien et ne rend
+ * rien : il ne contient que des valeurs, et de quoi mesurer leur contraste.
  *
- * ── Refonte « Cadran » ────────────────────────────────────────────────────────────────────────
- * Le crème et le bleu profond laissent la place à un gris-violet froid et à un indigo. La raison
- * n'est pas le goût : l'objet signature de l'interface est désormais un arc gradué qui porte le
- * chiffre en son centre (voir `Cadran.tsx`), et un arc a besoin de deux couleurs qui se
- * distinguent nettement à 6 px d'épaisseur sans que la plus faible ne disparaisse. Le couple
- * `primary` / `gaugeTrack` est calculé pour cela, dans les deux thèmes.
- *
- * Le dégradé de l'ancien `Hero` a disparu : `heroFrom` et `heroTo` portent désormais la même
- * valeur. Les deux clés restent parce que `Palette` est lue par `tokens.generated.css`, par la
- * barre d'état et par les visuels des magasins ; les fusionner serait un changement de contrat
- * pour un gain nul.
+ * ── « Solaire » ───────────────────────────────────────────────────────────────────────────────
+ * Un fond crème, un vert forêt pour ce qui porte l'action, un rouge tomate et un jaune pour ce qui
+ * doit se voir. Les surfaces se distinguent par leur couleur, jamais par un filet : c'est ce qui
+ * donne à l'écran son air de papier découpé, et c'est pourquoi chaque aplat vient avec la couleur
+ * du texte qu'il porte (`tomate` / `surTomate`, `soleil` / `surSoleil`…). Une couleur de fond sans
+ * sa couleur de texte est une invitation à poser dessus un texte illisible.
  */
 
 export interface Palette {
   bg: string;
   surface: string;
+  /** un cran sous la surface : champs de saisie, pastilles, fonds de liste */
   surface2: string;
   text: string;
   muted: string;
@@ -33,23 +29,40 @@ export interface Palette {
   divider: string;
   border: string;
   borderStrong: string;
+  /** ce qui s'actionne : le fond d'un bouton plein */
   primary: string;
+  /** le même, pressé */
   primaryDark: string;
+  /** le texte posé sur `primary` */
+  onPrimary: string;
+  /** l'état choisi ou actif, en texte et en trait : l'onglet courant, l'option retenue */
   primaryInk: string;
+  /** le fond de ce même état */
   primaryTint: string;
-  /**
-   * Le fond de l'arc du cadran, et de toute jauge.
-   *
-   * Nouvelle entrée. `divider` faisait l'affaire sur le papier mais pas à l'écran : un filet de
-   * séparation doit se voir à peine, un fond de jauge doit se lire comme une valeur (« il reste
-   * ça »). Deux rôles opposés dans une seule couleur donnaient soit des filets trop lourds, soit
-   * un arc dont la partie vide s'évanouissait sur le fond.
-   */
+  /** un lien dans du texte courant */
+  lien: string;
+  /** le fond vide d'une jauge : il doit se lire comme « il reste ça », pas comme un filet */
   gaugeTrack: string;
-  /** dégradé de l'en-tête : conservé en deux arrêts, mais les deux valeurs sont identiques */
-  heroFrom: string;
-  heroTo: string;
-  heroText: string;
+  /**
+   * Le bloc qui porte la réponse d'un écran, et le texte qu'il porte.
+   *
+   * Distinct de `primary` parce qu'il ne s'actionne pas, et parce qu'il change de nature d'un thème
+   * à l'autre : une forêt sur le crème, un soleil dans la nuit. `surBlocDoux` est son surtitre.
+   */
+  bloc: string;
+  surBloc: string;
+  surBlocDoux: string;
+  /** les trois aplats d'appui, chacun avec son texte */
+  tomate: string;
+  surTomate: string;
+  soleil: string;
+  surSoleil: string;
+  sauge: string;
+  surSauge: string;
+  /**
+   * La mesure constatée face à la valeur prévue : le repère de dépense sur la fourchette, le
+   * curseur d'IMC, le rythme réel face au plan. Elle ne décore pas.
+   */
   accent: string;
   errorBg: string;
   errorInk: string;
@@ -58,196 +71,157 @@ export interface Palette {
   macroProt: string;
   macroFat: string;
   macroCarb: string;
-  marker: string;
-  doodleInk: string;
-  doodleAccent: string;
 }
 
 /**
- * Clair : gris-violet très pâle, indigo en couleur d'action, cuivre en couleur de mesure.
+ * Le rapport de contraste entre deux couleurs opaques, selon WCAG 2.1.
  *
- * Les contrastes ont été mesurés, pas devinés (WCAG 2.1, sRGB) :
- *   text/bg 16,54 · muted/bg 8,50 · muted2/surface 7,86 · faint/bg 5,95 · faint/surface2 5,35
- *   primary/bg 8,96 · accent/bg 5,61 · heroText/heroFrom 8,91 · warnInk/warnBg 6,98
- *   macroProt/bg 6,2 · macroFat/bg 6,2 · macroCarb/bg 7,0
- * Le minimum de la palette est 5,35:1, au-dessus du seuil AA de 4,5:1 pour du petit texte.
- * Toute nouvelle valeur doit passer la même barre (voir ROADMAP.md).
- *
- * `accent` ne décore pas : il désigne la mesure constatée face à la valeur prévue — le repère de
- * dépense sur la barre de fourchette, le rythme réel face au rythme du plan, le curseur d'IMC.
- * Deux couleurs d'action rendraient l'interface illisible ; une couleur d'action et une couleur
- * de mesure se lisent d'elles-mêmes.
+ * Il vit ici parce que la règle vit ici : 4,5 pour un texte, 3 pour un trait ou un grand chiffre.
+ * `tokens.test.ts` l'applique à chaque couple employé à l'écran, dans les deux thèmes — les
+ * rapports ne sont donc plus recopiés dans un commentaire, où ils vieillissaient sans prévenir.
  */
+export function contraste(a: string, b: string): number {
+  const [clair, sombre] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (clair + 0.05) / (sombre + 0.05);
+}
+
+function luminance(hex: string): number {
+  const canaux = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * canaux[0] + 0.7152 * canaux[1] + 0.0722 * canaux[2];
+}
+
+/** Le jour : crème, forêt, tomate, soleil. */
 export const LIGHT: Palette = {
-  bg: '#f3f2f7',
-  surface: '#ffffff',
-  surface2: '#e7e6f0',
-  text: '#14131c',
-  muted: '#464455',
-  muted2: '#52505f',
-  faint: '#5d5b6a',
-  divider: '#eceaf3',
-  border: '#dcdae6',
-  borderStrong: '#b3b0c4',
-  primary: '#3a3495',
-  primaryDark: '#2b2673',
-  primaryInk: '#3a3495',
-  primaryTint: 'rgba(58, 52, 149, 0.10)',
-  gaugeTrack: '#c9c6de',
-  heroFrom: '#3a3495',
-  heroTo: '#3a3495',
-  heroText: '#f2f1fb',
-  accent: '#9a4a12',
-  errorBg: '#fbeceb',
-  errorInk: '#96170f',
-  warnBg: '#f8eed8',
-  warnInk: '#6b4a0a',
-  macroProt: '#8f4a10',
-  macroFat: '#2f5f92',
-  macroCarb: '#186049',
-  marker: '#5d5b6a',
-  doodleInk: '#3a3495',
-  doodleAccent: '#dedcec',
+  bg: '#fbf3e4',
+  surface: '#fffdf8',
+  surface2: '#f3e8d2',
+  text: '#1f2a1c',
+  muted: '#465040',
+  muted2: '#525c4b',
+  faint: '#5b6554',
+  divider: '#efe4cd',
+  border: '#dccfb3',
+  borderStrong: '#a39a82',
+  primary: '#1f3d2b',
+  primaryDark: '#152c1e',
+  onPrimary: '#fbf3e4',
+  primaryInk: '#1f3d2b',
+  primaryTint: 'rgba(255, 209, 102, 0.45)',
+  lien: '#a83214',
+  gaugeTrack: '#e4d6b8',
+  bloc: '#1f3d2b',
+  surBloc: '#fbf3e4',
+  surBlocDoux: '#ffd166',
+  tomate: '#ff5a36',
+  surTomate: '#2a0d05',
+  soleil: '#ffd166',
+  surSoleil: '#33270a',
+  sauge: '#cfe3c1',
+  surSauge: '#1f3d2b',
+  accent: '#a83214',
+  errorBg: '#ffdcd2',
+  errorInk: '#8a1c06',
+  warnBg: '#ffe7ad',
+  warnInk: '#5a3c00',
+  macroProt: '#a83214',
+  macroFat: '#7d5a00',
+  macroCarb: '#2c6a3d',
 };
 
 /**
- * Sombre : le même indigo ne tient pas, il devient une lavande claire.
+ * Le soir : la même palette une fois le soleil couché.
  *
- * Un indigo profond sur fond sombre tombe sous le seuil de contraste sans devenir pastel — c'est
- * exactement le problème que posait déjà le bleu de la version précédente, résolu alors par
- * l'ambre. Ici la teinte est conservée et c'est la clarté qui monte : l'application reste la même
- * dans les deux thèmes, ce que la bascule bleu → ambre ne permettait pas.
- *
- * Contrastes mesurés :
- *   text/bg 16,37 · muted/bg 8,60 · muted2/surface 6,97 · faint/bg 6,21 · faint/surface2 5,41
- *   primary/bg 8,75 · accent/bg 9,21 · heroText/heroFrom 8,80 · warnInk/warnBg 10,26
- * Minimum : 5,41:1.
+ * Le bloc de réponse s'inverse — il était une forêt sur le crème, il devient le soleil dans la
+ * nuit — parce qu'un vert profond sur un fond vert-noir ne se détacherait plus. Les aplats tomate
+ * et soleil gardent leur valeur : ce sont eux qui font reconnaître l'application d'un thème à
+ * l'autre.
  */
 export const DARK: Palette = {
-  bg: '#0d0c13',
-  surface: '#141320',
-  surface2: '#1c1b2a',
-  text: '#eceaf6',
-  muted: '#adaabf',
-  muted2: '#a09db3',
-  faint: '#928fa6',
-  divider: '#1f1e2e',
-  border: '#2a2740',
-  borderStrong: '#454163',
-  primary: '#a9a4ff',
-  primaryDark: '#8d87f0',
-  primaryInk: '#a9a4ff',
-  primaryTint: 'rgba(169, 164, 255, 0.16)',
-  gaugeTrack: '#2a2740',
-  heroFrom: '#a9a4ff',
-  heroTo: '#a9a4ff',
-  heroText: '#0b0a1a',
-  accent: '#f0a06a',
-  errorBg: '#33201e',
-  errorInk: '#ffb2a9',
-  warnBg: '#28231a',
-  warnInk: '#f0cd8b',
-  macroProt: '#e8a05f',
-  macroFat: '#7fb2e0',
-  macroCarb: '#6fcf9f',
-  marker: '#928fa6',
-  doodleInk: '#a9a4ff',
-  doodleAccent: '#231f38',
+  bg: '#111812',
+  surface: '#1a241b',
+  surface2: '#243026',
+  text: '#f6eedd',
+  muted: '#c5cbb8',
+  muted2: '#b7beaa',
+  faint: '#a8b09b',
+  divider: '#243026',
+  border: '#35453a',
+  borderStrong: '#586a5c',
+  primary: '#ffd166',
+  primaryDark: '#f0bd45',
+  onPrimary: '#241b05',
+  primaryInk: '#ffd166',
+  primaryTint: 'rgba(255, 209, 102, 0.16)',
+  lien: '#ff9478',
+  gaugeTrack: '#35453a',
+  bloc: '#ffd166',
+  surBloc: '#1c1503',
+  surBlocDoux: '#4f3a00',
+  tomate: '#ff5a36',
+  surTomate: '#2a0d05',
+  soleil: '#ffd166',
+  surSoleil: '#33270a',
+  sauge: '#2b4433',
+  surSauge: '#e3efd9',
+  accent: '#ff9478',
+  errorBg: '#3d1c14',
+  errorInk: '#ffb9a8',
+  warnBg: '#33290f',
+  warnInk: '#ffdb8f',
+  macroProt: '#ff9478',
+  macroFat: '#f0c35a',
+  macroCarb: '#8fd6a2',
 };
 
-/**
- * Ce que la palette ne porte plus : `scrim`, le voile d'une feuille modale.
- *
- * Son unique consommateur était `Fiche.tsx`, qui ouvrait une feuille en natif ; la fiche déplie
- * désormais sur place, comme partout ailleurs. Le garder « au cas où » laisserait une couleur que
- * rien n'exerce et dont personne ne vérifierait le contraste — c'est l'argument qui a déjà fait
- * retirer `onDark` d'`Overline`. Le jour où une superposition revient, elle revient avec sa
- * couleur, mesurée à ce moment-là.
- */
 export const PALETTES = { light: LIGHT, dark: DARK } as const;
 
 export type ColorMode = keyof typeof PALETTES;
 
-/**
- * Nom de la variable CSS pour chaque entrée de la palette.
- *
- * L'application native lit `LIGHT`/`DARK` directement ; les feuilles de style, elles, ont besoin
- * des noms en tirets. Cette table est la charnière entre les deux mondes.
- */
-export const CSS_VARIABLES: Record<keyof Palette, string> = {
-  bg: '--t-bg',
-  surface: '--t-surface',
-  surface2: '--t-surface2',
-  text: '--t-text',
-  muted: '--t-muted',
-  muted2: '--t-muted2',
-  faint: '--t-faint',
-  divider: '--t-divider',
-  border: '--t-border',
-  borderStrong: '--t-border-strong',
-  primary: '--t-primary',
-  primaryDark: '--t-primary-dark',
-  primaryInk: '--t-primary-ink',
-  primaryTint: '--t-primary-tint',
-  gaugeTrack: '--t-gauge-track',
-  heroFrom: '--t-hero-from',
-  heroTo: '--t-hero-to',
-  heroText: '--t-hero-text',
-  accent: '--t-accent',
-  errorBg: '--t-error-bg',
-  errorInk: '--t-error-ink',
-  warnBg: '--t-warn-bg',
-  warnInk: '--t-warn-ink',
-  macroProt: '--t-macro-prot',
-  macroFat: '--t-macro-fat',
-  macroCarb: '--t-macro-carb',
-  marker: '--t-marker',
-  doodleInk: '--t-doodle-ink',
-  doodleAccent: '--t-doodle-accent',
-};
+/** Nom de la variable CSS pour chaque entrée de la palette : `primaryInk` → `--t-primary-ink`. */
+export const CSS_VARIABLES = Object.fromEntries(
+  Object.keys(LIGHT).map((cle) => [
+    cle,
+    `--t-${cle.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`,
+  ]),
+) as Record<keyof Palette, string>;
 
 /**
  * Échelle typographique.
  *
- * Resserrée : la Space Grotesk a un œil plus grand que l'Inter à corps égal, et les valeurs
- * reprises telles quelles de la maquette d'origine rendaient les écrans lourds. Les clés sont
- * inchangées — aucune classe Tailwind n'est à renommer — seules les valeurs bougent.
+ * Un cran au-dessus de ce qu'elle a été : le texte courant est à 15, plus rien n'est sous 12. La
+ * Bricolage Grotesque est étroite, elle supporte ce point de plus sans allonger les lignes.
  *
- * Deux valeurs ne se touchent pas :
- * — `input` reste à 16. En dessous, Safari iOS zoome à la mise au point d'un champ, et l'écran
- *   part en écharpe. Ce n'est pas une préférence esthétique.
- * — `micro` reste à 11 : c'est le plancher des surtitres, déjà à la limite basse du lisible.
+ * `input` reste à 16. En dessous, Safari iOS zoome à la mise au point d'un champ, et l'écran part
+ * en écharpe. Ce n'est pas une préférence esthétique, et un test le tient.
  *
- * `hero` descend de 58 à 52 parce que le chiffre principal vit désormais au centre d'un cadran de
- * 186 px de diamètre intérieur : au-delà de 52, « 2 412 » touche l'arc sur un téléphone de 390 px.
+ * `hero` est le chiffre du bloc de réponse : un par écran, et rien d'autre n'a cette taille.
  */
 export const FONT_SIZES = {
-  micro: 11,
-  caption: 12,
-  small: 13,
-  base: 14,
-  option: 15,
-  body: 15,
+  micro: 12,
+  caption: 13,
+  small: 14,
+  base: 15,
+  option: 16,
+  body: 16,
   input: 16,
-  stat3: 17,
-  h3: 19,
-  stat2: 22,
-  h2: 26,
-  stat: 34,
-  h1: 36,
-  display: 44,
-  hero: 52,
+  stat3: 19,
+  h3: 21,
+  stat2: 26,
+  h2: 28,
+  stat: 36,
+  h1: 34,
+  display: 46,
+  hero: 68,
 } as const;
 
 /**
- * Rayons.
- *
- * `card` descend de 16 à 14 : les cartes ne sont plus le seul objet arrondi de l'écran, le cadran
- * l'est aussi, et un rayon trop généreux à côté d'un cercle parfait se lit comme une hésitation.
- * `gauge` est l'épaisseur de l'arc, pas un rayon de coin — il vit ici parce que c'est la seule
- * table que `Cadran.tsx` et la feuille du site lisent toutes les deux.
+ * Rayons. Généreux, et c'est la moitié du caractère de l'interface : une carte est un galet, un
+ * bouton est une pastille.
  */
-export const RADII = { card: 14, control: 10, gauge: 22 } as const;
+export const RADII = { card: 28, bloc: 32, control: 16 } as const;
 
 /**
  * Les durées du mouvement, en millisecondes.
@@ -265,10 +239,9 @@ export const RADII = { card: 14, control: 10, gauge: 22 } as const;
  * `cascade` est le décalage entre deux éléments d'une même arrivée. Assez pour lire une direction,
  * trop peu pour se remarquer élément par élément.
  *
- * L'arc du cadran n'a pas sa propre durée : il se remplit sur `compteur`, en même temps que le
- * nombre qu'il entoure. Deux durées différentes pour un même recalcul donneraient deux
- * informations qui se contredisent, et le réglage « moins de mouvement » supprime les deux
- * ensemble — l'arc s'affiche alors à sa valeur finale, comme le nombre.
+ * `compteur` est la durée sur laquelle un chiffre monte ou descend vers sa nouvelle valeur après
+ * un recalcul ; le réglage « moins de mouvement » la supprime, et le nombre s'affiche alors
+ * directement.
  */
 export const MOTION = {
   instant: 120,

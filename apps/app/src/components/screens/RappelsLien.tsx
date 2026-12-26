@@ -3,8 +3,8 @@ import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/ui/Icon';
-import Overline from '@/components/ui/Overline';
 import { Card } from '@/components/ui/primitives';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { RAPPELS_DISPONIBLES } from '@/lib/rappels';
 import { usePalette } from '@/theme/palette';
 
@@ -49,15 +49,13 @@ export default function RappelsLien() {
   return (
     <Link href="/reglages" asChild>
       <Pressable accessibilityRole="link" className="active:opacity-70">
-        <Card className="flex-row items-center gap-4 px-[18px] py-4">
+        <Card className="flex-row items-center gap-4 px-5 py-5">
           <View className="size-10 flex-none items-center justify-center rounded-full bg-primary-tint">
             <Icon name="cloche" size={20} color={palette.primaryInk} />
           </View>
 
           <View className="min-w-0 flex-1">
-            <Overline niveau={2} className="mb-1">
-              Me rappeler de bouger
-            </Overline>
+            <TitreCarte className="mb-1">Me rappeler de bouger</TitreCarte>
             <Text className="font-sans text-base leading-[22px] text-muted">
               Une invitation discrète à vous lever, sur les plages horaires de votre choix. C’est le
               geste le plus rentable de cette page : il ne demande aucune récupération et se cumule

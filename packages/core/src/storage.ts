@@ -1,7 +1,7 @@
 /**
  * Persistance du profil sur l'appareil. Aucune base de données : la clé est versionnée et
  * `parseProfile` est le seul point d'entrée, pour pouvoir migrer un format existant sans perdre
- * les données des utilisateurs (voir ROADMAP.md).
+ * les données des utilisateurs (voir docs/ROADMAP.md).
  *
  * Le support est injecté par l'application hôte (`setProfileStore`) : `localStorage` sur le web,
  * MMKV sur mobile. Ce module ne connaît donc ni l'un ni l'autre, ce qui lui permet d'être importé
@@ -36,12 +36,12 @@ export interface StoredProfile {
    * Le poids d'où l'on est parti, en kilogrammes, figé à la première pesée.
    *
    * Il ne sert qu'à une chose, et c'est ce qui justifie de le persister plutôt que de le déduire :
-   * le cadran de l'écran « Mon poids » mesure le chemin fait entre ce poids-là et la cible, et un
-   * arc a besoin d'une origine qui ne bouge pas. La première pesée de l'historique ferait un point
+   * la jauge de la page « Mon poids » mesure le chemin fait entre ce poids-là et la cible, et
+   * elle a besoin d'une origine qui ne bouge pas. La première pesée de l'historique ferait un point
    * de départ mouvant — elle change dès qu'on supprime une entrée, et le chemin parcouru reculerait
    * sans que rien ne se soit passé sur la balance.
    *
-   * Facultatif : un profil enregistré avant cette version reste valide, et le cadran retombe alors
+   * Facultatif : un profil enregistré avant cette version reste valide, et la jauge retombe alors
    * sur la première pesée. C'est aussi pourquoi il n'est jamais réécrit une fois posé.
    */
   poidsDepart?: number;
@@ -371,8 +371,8 @@ export function saveSuivi(pesees: Pesee[]): boolean {
 /**
  * L'horodatage de la dernière ouverture de l'application.
  *
- * Une seule chose en dépend : savoir si le profil a changé depuis la dernière fois, ce qui décide
- * de l'écran sur lequel l'application s'ouvre (voir `destinationAuDemarrage` dans `nav.ts`). Le
+ * Une seule chose en dépend : savoir si le profil a changé depuis la dernière fois, ce que
+ * l'écran « Aujourd'hui » signale alors sur son repère (voir `appelDuJour` dans `nav.ts`). Le
  * comparer à `updatedAt` du profil suffit, et c'est pourquoi c'est un horodatage et non un drapeau :
  * un drapeau demanderait d'être remis à zéro par celui qui l'a levé, donc de coordonner deux
  * écritures ; deux dates se comparent sans rien coordonner.

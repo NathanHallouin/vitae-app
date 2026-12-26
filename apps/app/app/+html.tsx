@@ -32,7 +32,7 @@ export default function Root({ children, pathname }: { children: ReactNode; path
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
         />
-        <meta name="theme-color" content="#3a3495" />
+        <meta name="theme-color" content="#fbf3e4" />
 
         {/* Le site est installable : rien n'y est chargé depuis un serveur, il n'a donc aucune
             raison de rester un onglet. Le manifeste et l'icône sont engendrés par
@@ -53,11 +53,11 @@ export default function Root({ children, pathname }: { children: ReactNode; path
         <ScrollViewStyleReset />
 
         {/* Les deux coupes qui portent la première image de la page : le corps de texte, et la
-            graisse des grands chiffres — qui est ici le premier élément vu de chaque écran, au
-            centre du cadran. Préchargées, elles partent dès l'analyse du HTML — en parallèle du
+            graisse des grands chiffres — qui est ici le premier élément vu de chaque écran, dans
+            le bloc de réponse. Préchargées, elles partent dès l'analyse du HTML — en parallèle du
             paquet JavaScript, et non après son exécution.
 
-            Ces deux-là seulement. La 500 ne porte que des libellés et se charge à la découverte du
+            Ces deux-là seulement. La 600 ne porte que des libellés et se charge à la découverte du
             texte qui l'emploie, ce qui est le bon moment.
 
             `crossOrigin` est exigé même pour une police du même domaine — elles sont toujours
@@ -66,14 +66,14 @@ export default function Root({ children, pathname }: { children: ReactNode; path
           rel="preload"
           as="font"
           type="font/woff2"
-          href="/polices/SpaceGrotesk_400Regular.woff2"
+          href="/polices/BricolageGrotesque_400Regular.woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
           as="font"
           type="font/woff2"
-          href="/polices/SpaceGrotesk_700Bold.woff2"
+          href="/polices/BricolageGrotesque_800ExtraBold.woff2"
           crossOrigin="anonymous"
         />
 
@@ -116,7 +116,11 @@ export default function Root({ children, pathname }: { children: ReactNode; path
  * la vérification en navigateur, qui reste le seul moyen de l'attraper. Une seule famille en jeu le
  * rend plus facile à attraper, pas impossible.
  */
-const POLICES = ['SpaceGrotesk_400Regular', 'SpaceGrotesk_500Medium', 'SpaceGrotesk_700Bold']
+const POLICES = [
+  'BricolageGrotesque_400Regular',
+  'BricolageGrotesque_600SemiBold',
+  'BricolageGrotesque_800ExtraBold',
+]
   .map(
     (coupe) => `
 @font-face {
@@ -130,9 +134,9 @@ const POLICES = ['SpaceGrotesk_400Regular', 'SpaceGrotesk_500Medium', 'SpaceGrot
   .join('');
 
 const FOND = `
-body { background-color: #f3f2f7; }
+body { background-color: #fbf3e4; }
 @media (prefers-color-scheme: dark) {
-  body { background-color: #0d0c13; }
+  body { background-color: #111812; }
 }
 `;
 

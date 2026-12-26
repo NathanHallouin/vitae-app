@@ -1,80 +1,98 @@
 import { describe, expect, test } from 'bun:test';
-import { destinationAuDemarrage, MOBILE_PAGES, RESULT_PAGES, SECTIONS, sectionDe } from './nav';
+import {
+  appelDuJour,
+  ECRANS_MONTES,
+  PAGES_DETAIL,
+  pageSuivante,
+  ROUTE_JOUR,
+  SECTIONS,
+  sectionDe,
+} from './nav';
 
-describe('destinationAuDemarrage', () => {
+describe('appelDuJour', () => {
   test('la pesée périmée passe avant tout : c’est le seul cas où il y a un geste à faire', () => {
-    expect(destinationAuDemarrage({ peseePerimee: true, profilModifie: true })).toBe('/poids');
-    expect(destinationAuDemarrage({ peseePerimee: true, profilModifie: false })).toBe('/poids');
+    expect(appelDuJour({ peseePerimee: true, profilModifie: true })).toBe('peser');
+    expect(appelDuJour({ peseePerimee: true, profilModifie: false })).toBe('peser');
   });
 
-  test('un profil modifié ouvre sur le calcul qui vient d’être refait', () => {
-    expect(destinationAuDemarrage({ peseePerimee: false, profilModifie: true })).toBe(
-      '/metabolisme',
-    );
+  test('un profil modifié signale le calcul qui vient d’être refait', () => {
+    expect(appelDuJour({ peseePerimee: false, profilModifie: true })).toBe('recalcule');
   });
 
-  test('le cas ordinaire est l’assiette du jour', () => {
-    expect(destinationAuDemarrage({ peseePerimee: false, profilModifie: false })).toBe(
+  test('le cas ordinaire n’appelle rien : l’écran se lit, il ne réclame pas', () => {
+    expect(appelDuJour({ peseePerimee: false, profilModifie: false })).toBeNull();
+  });
+});
+
+describe('le parcours des pages de détail', () => {
+  test('va de l’assiette à l’origine des chiffres, dans cet ordre', () => {
+    expect(PAGES_DETAIL.map((p) => p.href)).toEqual([
       '/alimentation',
-    );
+      '/bouger',
+      '/poids',
+      '/metabolisme',
+    ]);
   });
 
-  test('les trois arrivées sont des destinations qui existent dans le plan', () => {
-    const connues = new Set(MOBILE_PAGES.map((p) => p.href));
-    for (const peseePerimee of [true, false]) {
-      for (const profilModifie of [true, false]) {
-        expect(connues.has(destinationAuDemarrage({ peseePerimee, profilModifie }))).toBe(true);
-      }
-    }
+  test('chaque page annonce la suivante', () => {
+    expect(pageSuivante('/alimentation')?.href).toBe('/bouger');
+    expect(pageSuivante('/bouger')?.href).toBe('/poids');
+    expect(pageSuivante('/poids')?.href).toBe('/metabolisme');
+  });
+
+  test('la dernière n’a pas de suite : on revient à « Aujourd’hui »', () => {
+    expect(pageSuivante('/metabolisme')).toBeNull();
+  });
+
+  test('une adresse hors du parcours n’a pas de suite', () => {
+    expect(pageSuivante('/recettes')).toBeNull();
+    expect(pageSuivante(ROUTE_JOUR)).toBeNull();
   });
 });
 
 describe('plan de navigation', () => {
   test('aucune destination n’est déclarée deux fois', () => {
-    expect(new Set(MOBILE_PAGES.map((p) => p.href)).size).toBe(MOBILE_PAGES.length);
+    expect(new Set(ECRANS_MONTES.map((p) => p.href)).size).toBe(ECRANS_MONTES.length);
   });
 
-  /**
-   * Remplace un test qui ne pouvait pas échouer.
-   *
-   * Il comparait `MOBILE_PAGES.slice(0, 4)` à `RESULT_PAGES` alors que le premier est **défini**
-   * comme `[...RESULT_PAGES, profil]` : l'assertion redisait la définition. Ce qui suit est ce que
-   * cette liste peut réellement casser.
-   */
   test('chaque écran monté appartient à une section, sinon la barre se vide dessus', () => {
-    for (const page of MOBILE_PAGES) {
+    for (const page of ECRANS_MONTES) {
       expect(sectionDe(page.href)?.cle).toBeDefined();
     }
   });
 
   test('les adresses sont des chemins absolus, sans barre finale', () => {
-    for (const page of [...MOBILE_PAGES, ...SECTIONS.map((s) => ({ href: s.racine }))]) {
+    for (const page of [...ECRANS_MONTES, ...SECTIONS.map((s) => ({ href: s.racine }))]) {
       expect(page.href.startsWith('/')).toBe(true);
       expect(page.href.endsWith('/')).toBe(false);
     }
   });
 
+  test('la barre a quatre entrées, et « Aujourd’hui » est la première', () => {
+    expect(SECTIONS.map((s) => s.cle)).toEqual(['jour', 'recettes', 'comprendre', 'profil']);
+    expect(SECTIONS[0].racine).toBe(ROUTE_JOUR);
+  });
+
   /**
-   * Le bandeau du second niveau partage sa largeur entre quatre libellés. « Métabolisme » y a été
-   * tronqué en « Métabolis… » tant qu'une icône occupait une partie de chaque quart ; l'icône est
-   * partie, mais un libellé plus long referait le même défaut sans que rien ne le signale.
-   *
-   * Onze signes, mesuré : la longueur de « Métabolisme », qui tient tout juste sur 390 points.
+   * La barre du bas partage la largeur d'un téléphone entre quatre libellés. Onze signes, mesuré :
+   * au-delà, le libellé est tronqué à 320 points.
    */
-  test('les libellés courts tiennent dans un quart de la barre', () => {
-    for (const page of RESULT_PAGES) {
-      expect(page.short.length).toBeLessThanOrEqual(11);
-    }
+  test('les libellés de la barre tiennent dans un quart de la largeur', () => {
+    for (const s of SECTIONS) expect(s.label.length).toBeLessThanOrEqual(11);
   });
 });
 
 describe('sectionDe', () => {
   test('range chaque écran dans sa section', () => {
-    expect(sectionDe('/metabolisme')?.cle).toBe('chiffres');
-    expect(sectionDe('/bouger')?.cle).toBe('chiffres');
+    expect(sectionDe(ROUTE_JOUR)?.cle).toBe('jour');
     expect(sectionDe('/recettes')?.cle).toBe('recettes');
     expect(sectionDe('/comprendre')?.cle).toBe('comprendre');
     expect(sectionDe('/profil')?.cle).toBe('profil');
+  });
+
+  test('les quatre pages de détail restent sous « Aujourd’hui », d’où on les ouvre', () => {
+    const cles = new Set(PAGES_DETAIL.map((p) => sectionDe(p.href)?.cle));
+    expect([...cles]).toEqual(['jour']);
   });
 
   test('un détail reste dans la section de son index', () => {
@@ -94,11 +112,7 @@ describe('sectionDe', () => {
     // Sans la coupe au `/`, `/recettes-du-jour` tomberait dans la section des recettes.
     expect(sectionDe('/recettes-du-jour')).toBeNull();
     expect(sectionDe('/comprendre-vite')).toBeNull();
-  });
-
-  test('les quatre écrans de résultats forment une seule section', () => {
-    const cles = new Set(RESULT_PAGES.map((p) => sectionDe(p.href)?.cle));
-    expect([...cles]).toEqual(['chiffres']);
+    expect(sectionDe('/aujourdhui-bis')).toBeNull();
   });
 
   test('chaque section a une racine qui lui appartient', () => {

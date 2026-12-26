@@ -12,27 +12,21 @@ import { cx } from './primitives';
  *
  * Trois règles, et elles ne se négocient pas :
  *
- * — une seule famille, la Space Grotesk en 700. La règle disait « la Fraunces, jamais l'Inter » —
- *   elle avait pour objet d'imposer une coupe unique aux nombres, pas cette serif en
- *   particulier. Depuis la refonte, la famille de titre et celle du corps sont la même, et c'est
- *   la graisse qui distingue ;
+ * — une seule coupe, la Bricolage Grotesque en 800 : la même que les titres, parce que dans cette
+ *   application un chiffre **est** un titre ;
  * — des chiffres de largeur égale, toujours. Sans cela, un nombre qui se met à jour fait sautiller
- *   la ligne entière, et l'effet est celui d'un défaut. La Space Grotesk dessine ses chiffres à
- *   chasse constante par construction — elle descend de la Space Mono — mais `fontVariant` reste
- *   posé : il ne coûte rien et couvre le cas d'un repli sur la police système, où les chiffres,
- *   eux, ne le sont pas ;
+ *   la ligne entière, et l'effet est celui d'un défaut. La Bricolage ne dessine pas ses chiffres à
+ *   chasse constante par défaut : c'est `fontVariant: tabular-nums` qui le demande, et il n'est
+ *   plus une précaution comme il l'était avec la police précédente ;
  * — l'unité plus petite et en 400, alignée sur la base. C'est le contraste entre les deux qui fait
  *   lire le nombre en premier.
  *
- * `ton="hero"` a disparu avec le fond coloré du `Hero` : le chiffre principal est désormais posé
- * sur le fond de l'écran, au centre du cadran, et prend le ton `ink` comme les autres. Les deux
- * tons restants suffisent — l'encre, et la couleur d'action quand le nombre est le résultat d'un
- * choix de l'utilisateur.
+ * Trois tons : l'encre, la couleur d'action quand le nombre est le résultat d'un choix de
+ * l'utilisateur, et `bloc` quand le chiffre est posé sur l'aplat du bloc de réponse.
  */
-
 const TAILLES = {
-  /** la réponse principale d'un écran, au centre du cadran : une seule par écran */
-  hero: { texte: 'text-hero', ligne: 56, unite: 'text-base' },
+  /** la réponse principale d'un écran, dans le bloc de réponse : une seule par écran */
+  hero: { texte: 'text-hero', ligne: 70, unite: 'text-option' },
   /** un chiffre important, dans une carte */
   grand: { texte: 'text-display', ligne: 46, unite: 'text-option' },
   /** un chiffre dans une tuile ou une liste */
@@ -41,6 +35,8 @@ const TAILLES = {
 } as const;
 
 export type TailleChiffre = keyof typeof TAILLES;
+
+const TONS = { ink: 'text-ink', primary: 'text-primary-ink', bloc: 'text-sur-bloc' } as const;
 
 export default function Chiffre({
   valeur,
@@ -54,7 +50,7 @@ export default function Chiffre({
   valeur: number | string;
   unite?: string;
   taille?: TailleChiffre;
-  ton?: 'ink' | 'primary';
+  ton?: 'ink' | 'primary' | 'bloc';
   /** fait monter le nombre depuis sa valeur précédente ; sans effet sur une chaîne */
   anime?: boolean;
   className?: string;
@@ -62,19 +58,27 @@ export default function Chiffre({
   const t = TAILLES[taille];
   const affiche = useCompteur(valeur, anime);
 
-  const couleur = ton === 'primary' ? 'text-primary-ink' : 'text-ink';
+  const couleur = TONS[ton];
 
   return (
-    <View className={cx('flex-row items-baseline gap-2', className)}>
+    <View className={cx('flex-row flex-wrap items-baseline gap-x-2', className)}>
       <Text
         // La chasse fixe est portée par le style, avec l'interligne et l'approche qui en dépendent :
         // les trois se règlent ensemble.
-        style={{ fontVariant: ['tabular-nums'], lineHeight: t.ligne, letterSpacing: -1 }}
+        style={{
+          fontVariant: ['tabular-nums'],
+          lineHeight: t.ligne,
+          letterSpacing: taille === 'hero' ? -2 : -0.5,
+        }}
         className={cx('font-display', t.texte, couleur)}
       >
         {affiche}
       </Text>
-      {unite ? <Text className={cx('font-sans', t.unite, 'text-muted')}>{unite}</Text> : null}
+      {unite ? (
+        <Text className={cx('font-sans', t.unite, ton === 'bloc' ? 'text-sur-bloc' : 'text-muted')}>
+          {unite}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -84,8 +88,7 @@ export default function Chiffre({
  *
  * C'est la seule animation de l'application qui porte du sens plutôt que de l'agrément : quand on
  * corrige son poids et que la dépense passe de 2 400 à 2 350, voir le chiffre descendre dit que le
- * calcul vient d'être refait. Affiché sec, le même nombre passe inaperçu. L'arc du cadran suit la
- * même durée, pour la même raison — voir `Cadran.tsx`.
+ * calcul vient d'être refait. Affiché sec, le même nombre passe inaperçu.
  *
  * Écrit à la main plutôt qu'avec Reanimated : animer du texte y demande de détourner un champ de
  * saisie, avec un comportement différent sur chaque plateforme, pour une boucle qui tient en dix

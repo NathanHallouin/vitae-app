@@ -21,7 +21,7 @@
  * reste à moitié claire** : fonds et textes en sombre par le CSS, tracés SVG et icônes en clair par
  * `usePalette`. C'est-à-dire précisément sur téléphone, la cible principale.
  *
- * `ROADMAP.md` décrivait la conséquence à l'envers — « React jette l'arbre servi et refait tout
+ * `docs/ROADMAP.md` décrivait la conséquence à l'envers — « React jette l'arbre servi et refait tout
  * côté client », donc une simple peinture perdue. C'est vrai sur grand écran seulement, et l'entrée
  * a été corrigée.
  *
@@ -29,7 +29,7 @@
  *
  * L'autre cause d'écart reste entière : `useWindowDimensions()` vaut 0 sous Node, donc `useLarge`,
  * `useColumns` et le `<nav>` divergent encore. Les brancher ici coûterait une peinture en mise en
- * page mobile avant bascule sur écran large — le prix que `ROADMAP.md` réserve à un arbitrage.
+ * page mobile avant bascule sur écran large — le prix que `docs/ROADMAP.md` réserve à un arbitrage.
  * Le thème, lui, ne coûte rien de plus : la classe CSS était **déjà** posée dans un effet, donc
  * après le premier rendu. Aligner `usePalette` dessus ne fait que remettre les deux moitiés du
  * thème d'accord.

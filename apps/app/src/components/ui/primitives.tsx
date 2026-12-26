@@ -1,17 +1,14 @@
 /**
- * Les contrôles de base, en React Native.
+ * Les contrôles de base : bouton, carte, champ, barres.
  *
- * Ils reprennent un à un ceux de `apps/web/src/components/ui/primitives.tsx`, avec les mêmes noms
- * et les mêmes classes. Trois écarts, imposés par la plateforme et non par le goût :
+ * Trois contraintes de React Native dictent leur écriture, et aucune n'est une affaire de goût :
  *
- * — `hover:` n'existe pas sur un écran tactile : l'état survolé devient un état pressé, rendu par
- *   `active:` qu'Uniwind branche sur la pression.
- * — le texte doit être dans un `<Text>` : les composants qui portaient une classe de texte sur
- *   leur conteneur la portent désormais sur leur libellé.
- * — les largeurs en `ch` et `text-pretty` n'ont pas d'équivalent ; sur un téléphone, la colonne
- *   est de toute façon plus étroite que la mesure qu'elles cherchaient à borner.
+ * — `hover:` n'existe pas sur un écran tactile : l'état survolé est un état pressé, rendu par
+ *   `active:` qu'Uniwind branche sur la pression ;
+ * — le texte doit être dans un `<Text>` : une classe de texte se pose sur le libellé, jamais sur
+ *   son conteneur ;
+ * — les largeurs en `ch` et `text-pretty` n'ont pas d'équivalent.
  */
-
 import { Link } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Text, TextInput, View, type ViewProps } from 'react-native';
@@ -28,24 +25,25 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 
 type ButtonVariant = 'contained' | 'outlined' | 'text';
 
-const BUTTON_BASE = 'flex-row items-center justify-center gap-2 rounded-control border';
+// Une pilule : avec les cartes arrondies, c'est la forme qui dit « ceci se presse ».
+const BUTTON_BASE = 'flex-row items-center justify-center gap-2 rounded-full border-2';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   contained: 'bg-primary border-transparent active:bg-primary-dark',
-  outlined: 'border-line active:bg-primary-tint active:border-primary-ink',
+  outlined: 'border-primary-ink active:bg-primary-tint',
   text: 'border-transparent active:bg-primary-tint',
 };
 
 const BUTTON_LABELS: Record<ButtonVariant, string> = {
-  contained: 'text-hero-text',
+  contained: 'text-on-primary',
   outlined: 'text-primary-ink',
   text: 'text-primary-ink',
 };
 
 const BUTTON_SIZES = {
-  large: 'px-[26px] py-[13px]',
-  medium: 'px-[18px] py-[10px]',
-  small: 'px-3 py-[6px]',
+  large: 'px-7 py-[14px]',
+  medium: 'px-5 py-[10px]',
+  small: 'px-[14px] py-[6px]',
 } as const;
 
 const BUTTON_LABEL_SIZES = {
@@ -120,13 +118,11 @@ export function Button({
 }
 
 /**
- * Carte : fond plein, jamais d'ombre portée.
+ * Carte : un aplat arrondi, sans bordure ni ombre.
  *
- * L'absence d'ombre est un choix, pas un oubli. Ce qui a changé avec la refonte, c'est ce qui
- * détache la carte du fond : c'était une bordure sur un fond crème, c'est désormais le contraste
- * entre `surface` et `bg`, qui suffit dans les deux thèmes. La bordure ne subsiste qu'en clair, où
- * l'écart entre le blanc et le gris-violet est trop faible pour tenir seul — en sombre, elle
- * redoublerait un contraste déjà lisible et alourdirait la pile.
+ * C'est l'écart entre `surface` et le crème de `bg` qui la détache, dans les deux thèmes, et son
+ * rayon large qui la fait reconnaître. Une bordure redoublerait ce contraste et ramènerait le
+ * dessin au quadrillage dont la refonte « Solaire » voulait sortir.
  *
  * `taille` fait animer la carte quand sa hauteur change — le cas des cartes qui se replient. Une
  * propriété plutôt qu'un composant à substituer : le style de la carte reste écrit une seule fois,
@@ -144,10 +140,7 @@ export function Card({
   children?: ReactNode;
 } & ViewProps) {
   const reduite = useMotionReduite();
-  const style = cx(
-    'rounded-card bg-surface border border-divider dark:border-transparent',
-    className,
-  );
+  const style = cx('rounded-card bg-surface', className);
 
   if (!taille || reduite) {
     return (
@@ -253,7 +246,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
  */
 export function SplitBar({ pct }: { pct: number }) {
   return (
-    <View aria-hidden className="mb-3 h-[10px] flex-row overflow-hidden rounded-[5px]">
+    <View aria-hidden className="mb-3 h-3 flex-row overflow-hidden rounded-full">
       <View className="h-full bg-primary-ink" style={{ width: `${pct}%` }} />
       <View className="h-full bg-gauge-track" style={{ width: `${100 - pct}%` }} />
     </View>

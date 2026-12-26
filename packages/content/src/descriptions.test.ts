@@ -21,7 +21,7 @@
  *
  * Il ne vérifie pas non plus les calories ni les protéines annoncées : elles sont écrites à la
  * main, sans source dans le dépôt, et rien ici ne peut les recalculer. C'est une limite réelle,
- * pas un oubli — voir `AUDIT.md`.
+ * pas un oubli — voir `docs/historique/audit-technique.md`.
  *
  * `bun test`
  */

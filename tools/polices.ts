@@ -9,14 +9,12 @@
  * chargement natif, et `apps/app/app/+html.tsx` pour les `@font-face` du site. Rien ne vérifie
  * l'accord : une divergence fait retomber l'interface sur la police système, sans erreur.
  *
- * Trois au lieu de cinq depuis la refonte « Cadran ». Une seule famille porte désormais tout,
- * titres compris : la Space Grotesk a des chiffres de largeur égale par construction, ce qui était
- * la raison d'être de la Fraunces sur les grands nombres, et son œil large tient à 11 px là où une
- * serif de titre ne tenait pas. Ce qui disparaît avec elle : 74 Ko de woff2 sur le site, deux
- * `@font-face`, et la coupe Inter 600 que plus rien n'employait une fois `Chiffre` généralisé.
+ * Trois coupes d'une seule famille, la Bricolage Grotesque : 400 pour le texte, 600 pour les
+ * libellés, 800 pour les titres et les chiffres. Ses chiffres n'ont pas tous la même largeur ; là
+ * où des nombres s'alignent en colonne, `Chiffre` demande les chiffres tabulaires.
  */
 export const POLICES = [
-  { famille: 'space-grotesk', fichier: 'SpaceGrotesk_400Regular' },
-  { famille: 'space-grotesk', fichier: 'SpaceGrotesk_500Medium' },
-  { famille: 'space-grotesk', fichier: 'SpaceGrotesk_700Bold' },
+  { famille: 'bricolage-grotesque', fichier: 'BricolageGrotesque_400Regular' },
+  { famille: 'bricolage-grotesque', fichier: 'BricolageGrotesque_600SemiBold' },
+  { famille: 'bricolage-grotesque', fichier: 'BricolageGrotesque_800ExtraBold' },
 ] as const;

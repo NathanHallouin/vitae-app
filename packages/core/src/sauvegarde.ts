@@ -11,7 +11,7 @@
  * — **Il doit se relire soi-même**, y compris une version plus ancienne. D'où le champ `v`, et une
  *   lecture qui accepte ce qu'elle comprend plutôt que de tout rejeter.
  * — **Il doit pouvoir devenir un format d'import serveur** si des comptes apparaissent un jour
- *   (voir ROADMAP). C'est pourquoi il porte des noms de champs explicites plutôt que la forme
+ *   (voir docs/ROADMAP.md). C'est pourquoi il porte des noms de champs explicites plutôt que la forme
  *   interne du stockage, et une date d'export : un serveur qui reçoit deux fichiers doit pouvoir
  *   les départager.
  *

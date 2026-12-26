@@ -72,7 +72,7 @@ const adresse = (f: string) => `/${path.relative(DIST, f).split(path.sep).join('
  * figurait pas, quand `/confidentialite` y était. La refonte a créé le cours ; personne n'a pensé
  * à revenir ici, et rien ne pouvait le signaler.
  *
- * `SECTIONS.prefixes` donne exactement ce qu'il faut : les quatre écrans de résultats, les
+ * `SECTIONS.prefixes` donne exactement ce qu'il faut : « Aujourd'hui » et ses quatre pages de détail, les
  * recettes, le cours, le profil et ses deux sous-pages. Une section ajoutée demain entre toute
  * seule — c'est la même raison qui fait venir les polices depuis `build-fonts.ts` deux lignes plus
  * bas.

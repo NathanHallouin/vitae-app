@@ -11,10 +11,10 @@ import { Pressable, Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
 import Icon from '@/components/ui/Icon';
-import Overline from '@/components/ui/Overline';
 import Page from '@/components/ui/Page';
 import { Button, Card, cx, ProgressBar } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
+import TitreCarte from '@/components/ui/TitreCarte';
 import { metadonnees } from '@/lib/metadonnees';
 import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
@@ -73,9 +73,9 @@ export default function CoursIndex() {
             donc à l'hydratation. Sa hauteur n'est pas réservée pour autant — la réserver laisserait
             une bande vide en haut de page pour tout premier visiteur, c'est-à-dire pour la
             quasi-totalité de ceux qui arrivent d'un moteur de recherche. */}
-        <Card className="mt-5 border-transparent bg-surface2 px-[18px] py-4">
+        <Card className="mt-5 border-transparent bg-surface2 px-5 py-5">
           <View className="mb-[10px] flex-row items-baseline justify-between gap-3">
-            <Overline niveau={2}>Où vous en êtes</Overline>
+            <TitreCarte>Où vous en êtes</TitreCarte>
             <Text
               style={{ fontVariant: ['tabular-nums'] }}
               className="font-sans flex-none text-small text-muted"
@@ -127,7 +127,7 @@ export default function CoursIndex() {
                       )}
                     >
                       {lue ? (
-                        <Icon name="coche" size={14} color={palette.heroText} />
+                        <Icon name="coche" size={14} color={palette.onPrimary} />
                       ) : (
                         <Text
                           style={{ fontVariant: ['tabular-nums'] }}
