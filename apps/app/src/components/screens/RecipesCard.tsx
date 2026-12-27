@@ -1,7 +1,8 @@
 import { platsMaison } from '@vitae/content';
 import type { Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
-import { fmtPortions, kcal } from '@vitae/core/format';
+import { kcal } from '@vitae/core/format';
+import { enPortions, phraseManque } from '@vitae/core/menu';
 import { eatingTips } from '@vitae/core/nutrition';
 import {
   buildRecipeSuggestions,
@@ -147,11 +148,13 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
  */
 function Proposition({ recipe, onChange }: { recipe: Suggestion; onChange: () => void }) {
   const palette = usePalette();
-  const portions = `${fmtPortions(recipe.portions)} portion${recipe.portions > 1 ? 's' : ''}`;
+  const manque = phraseManque(recipe.missingKcal);
 
   return (
     <View className="gap-[10px] rounded-control border border-line p-[14px]">
-      <Link href={versRoute(`/recettes/${recipe.slug}`)} asChild>
+      {/* Le repas voyage dans l'adresse : la fiche s'ouvre sur la part de ce repas-ci, et non sur
+          celle du déjeuner par défaut. */}
+      <Link href={versRoute(`/recettes/${recipe.slug}?repas=${recipe.repas}`)} asChild>
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={`${recipe.title} — ouvrir la recette`}
@@ -170,17 +173,12 @@ function Proposition({ recipe, onChange }: { recipe: Suggestion; onChange: () =>
 
           {recipe.portions !== 1 ? (
             <Text className="font-sans text-caption text-muted2">
-              Comptez {portions} pour ce repas, soit {kcal(recipe.totalKcal)} kcal et{' '}
-              {recipe.totalProt} g de protéines.
+              Comptez {enPortions(recipe.portions)} pour ce repas, soit {kcal(recipe.totalKcal)}{' '}
+              kcal et {recipe.totalProt} g de protéines.
             </Text>
           ) : null}
 
-          {recipe.missingKcal > 0 ? (
-            <Text className="font-sans text-caption text-muted2">
-              Il manquera {kcal(recipe.missingKcal)} kcal pour le repère de ce repas : ajoutez du
-              pain, du riz ou un laitage plutôt qu’une portion de plus.
-            </Text>
-          ) : null}
+          {manque ? <Text className="font-sans text-caption text-muted2">{manque}</Text> : null}
         </Pressable>
       </Link>
 

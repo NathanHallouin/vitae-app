@@ -1,4 +1,6 @@
 import type { Recipe } from '@vitae/content';
+import { fmtPortions } from '@vitae/core/format';
+import { enPortions, type Part, portionsDeDepart, TEXTES_PART } from '@vitae/core/menu';
 import { scaleIngredient } from '@vitae/core/quantites';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -14,8 +16,25 @@ import { usePalette } from '@/theme/palette';
  * Pensé pour un téléphone posé sur un plan de travail, à bout de bras, les mains occupées :
  * cibles larges, texte en pleine opacité plutôt qu'en gris, et rien qui demande de viser.
  */
-export default function RecetteAtelier({ recette }: { recette: Recipe }) {
-  const [portions, setPortions] = useState(recette.portions);
+export default function RecetteAtelier({
+  recette,
+  part,
+}: {
+  recette: Recipe;
+  /** la part du lecteur pour le repas choisi ; `null` sans profil */
+  part: Part | null;
+}) {
+  /**
+   * Le nombre de portions choisi à la main, ou `null` tant qu'on n'a pas touché au sélecteur.
+   *
+   * Tant qu'il est vierge, le sélecteur suit la part : elle arrive après le premier rendu sur le
+   * site, et change quand on passe du déjeuner au dîner. Dès qu'on l'a réglé soi-même, il ne bouge
+   * plus — un réglage qui se défait tout seul parce qu'on a touché une pastille au-dessus serait
+   * pire que pas de réglage. Une valeur dérivée plutôt qu'un effet qui recopie : il n'y a ainsi
+   * qu'une source, et aucun rendu intermédiaire où les quantités affichées seraient les anciennes.
+   */
+  const [choisies, setPortions] = useState<number | null>(null);
+  const portions = choisies ?? portionsDeDepart(recette.portions, part);
   const [ingredientsFaits, setIngredientsFaits] = useState<Set<number>>(new Set());
   const [etapesFaites, setEtapesFaites] = useState<Set<number>>(new Set());
 
@@ -104,7 +123,7 @@ function Portions({
           points à la question, qui se coupait au milieu d'un mot. Il passe alors à la ligne. */}
       <View className="flex-row flex-wrap items-center justify-between gap-4">
         <View className="min-w-[170px] flex-1">
-          <Text className="text-option font-sans-medium text-ink">Pour combien de personnes ?</Text>
+          <Text className="text-option font-sans-medium text-ink">{TEXTES_PART.portions}</Text>
           <Text
             style={{ fontVariant: ['tabular-nums'] }}
             className="font-sans mt-[2px] text-small text-muted"
@@ -119,20 +138,23 @@ function Portions({
             signe="−"
             label="Une portion de moins"
             disabled={valeur <= 1}
-            onPress={() => onChange(Math.max(1, valeur - 1))}
+            // La valeur de départ peut être une portion et demie ; les boutons, eux, comptent en
+            // portions entières. « − » descend donc à l'entier du dessous, « + » monte à celui du
+            // dessus, et l'on ne retombe plus sur une demie une fois qu'on a touché au sélecteur.
+            onPress={() => onChange(Math.max(1, Math.ceil(valeur) - 1))}
           />
           <View
             accessibilityLiveRegion="polite"
-            accessibilityLabel={`${valeur} portion${valeur > 1 ? 's' : ''}`}
-            className="w-10 items-center"
+            accessibilityLabel={enPortions(valeur)}
+            className="min-w-10 items-center"
           >
-            <Chiffre valeur={valeur} taille="moyen" />
+            <Chiffre valeur={fmtPortions(valeur)} taille="moyen" />
           </View>
           <BoutonPortion
             signe="+"
             label="Une portion de plus"
             disabled={valeur >= 24}
-            onPress={() => onChange(Math.min(24, valeur + 1))}
+            onPress={() => onChange(Math.min(24, Math.floor(valeur) + 1))}
           />
         </View>
       </View>

@@ -141,18 +141,11 @@ const PART_DES_REPAS = REPAS.reduce((sum, r) => sum + r.part, 0);
 /** Ce que l'écran dit d'un repas pour lequel les filtres ne laissent aucune recette. */
 export const REPAS_SANS_RECETTE = 'Aucune de nos recettes ne passe vos filtres pour ce repas.';
 
-export interface Suggestion extends Recipe {
+export interface Suggestion extends Recipe, Apport {
   /** le repas pour lequel le plat est proposé, et donc le budget sur lequel ses portions sont réglées */
   repas: CleRepas;
   /** identifiant du créneau (`midi-0`), pour demander un autre tirage à cette place précise */
   slotKey: string;
-  /** nombre de portions pour atteindre le budget du repas, arrondi au demi */
-  portions: number;
-  /** kcal et protéines une fois les portions appliquées */
-  totalKcal: number;
-  totalProt: number;
-  /** ce qui manque pour atteindre le repère du repas ; 0 si la recette suffit */
-  missingKcal: number;
 }
 
 export interface MealSuggestions {
@@ -186,24 +179,50 @@ function portionsFor(kcal: number, budget: number): number {
   return Math.min(MAX_PORTIONS, Math.max(0.5, raw));
 }
 
+/** Le budget calorique d'un repas : sa part de l'apport visé. */
+export function budgetDuRepas(m: Metrics, cle: CleRepas): number {
+  const repas = REPAS.find((r) => r.cle === cle) ?? REPAS[0];
+  return Math.round(m.target * repas.part);
+}
+
+/** Ce qu'un plat apporte à un repas, une fois ses portions réglées sur le budget. */
+export interface Apport {
+  /** nombre de portions pour atteindre le budget du repas, arrondi au demi */
+  portions: number;
+  /** kcal et protéines une fois les portions appliquées */
+  totalKcal: number;
+  totalProt: number;
+  /** ce qui manque pour atteindre le repère du repas ; 0 si la recette suffit */
+  missingKcal: number;
+}
+
+/**
+ * Les portions d'un plat pour un budget, et ce qu'elles apportent.
+ *
+ * Exportée parce que deux écrans posent la même question — « Manger » pour chaque proposition, la
+ * fiche d'une recette pour celui qui la lit — et doivent y répondre pareil. Calculée à deux
+ * endroits, la part finirait par différer d'une demi-portion entre la carte qu'on touche et la
+ * page qui s'ouvre.
+ */
+export function apportPour(plat: { kcal: number; prot: number }, budget: number): Apport {
+  const portions = portionsFor(plat.kcal, budget);
+  const totalKcal = Math.round(plat.kcal * portions);
+  return {
+    portions,
+    totalKcal,
+    totalProt: Math.round(plat.prot * portions),
+    // En dessous de 80 kcal, l'écart tient dans l'imprécision des tables : inutile d'en parler.
+    missingKcal: budget - totalKcal >= 80 ? budget - totalKcal : 0,
+  };
+}
+
 function toSuggestion(
   recipe: Recipe,
   budget: number,
   repas: CleRepas,
   slotKey: string,
 ): Suggestion {
-  const portions = portionsFor(recipe.kcal, budget);
-  const totalKcal = Math.round(recipe.kcal * portions);
-  return {
-    ...recipe,
-    repas,
-    slotKey,
-    portions,
-    totalKcal,
-    totalProt: Math.round(recipe.prot * portions),
-    // En dessous de 80 kcal, l'écart tient dans l'imprécision des tables : inutile d'en parler.
-    missingKcal: budget - totalKcal >= 80 ? budget - totalKcal : 0,
-  };
+  return { ...recipe, repas, slotKey, ...apportPour(recipe, budget) };
 }
 
 /** Somme de contrôle d'une chaîne, pour dériver une graine par créneau. */
@@ -345,7 +364,7 @@ export function buildRecipeSuggestions(
   const usedSlugs = new Set<string>();
 
   return REPAS.map((repas) => {
-    const budget = Math.round(m.target * repas.part);
+    const budget = budgetDuRepas(m, repas.cle);
     const seen = usedBases[repas.slot];
     const pool = tirage(
       plats.filter((r) => r.slot === repas.slot && autorisee(r, excluded)),

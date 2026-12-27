@@ -8,16 +8,21 @@ import {
   photoDe,
   type Recipe,
 } from '@vitae/content';
+import { lireRepas, partDuRepas, repasPossibles } from '@vitae/core/menu';
+import type { CleRepas } from '@vitae/core/recipes';
 import { SITE_NAME, SITE_URL } from '@vitae/core/site';
 import { Link, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
 import RecetteAtelier, { GarderEcranAllume } from '@/components/recette/RecetteAtelier';
 import VisuelRecette from '@/components/recette/VisuelRecette';
+import VotrePart from '@/components/recette/VotrePart';
 import Page, { useLarge } from '@/components/ui/Page';
 import Titre from '@/components/ui/Titre';
 import { metadonnees } from '@/lib/metadonnees';
+import { useProfile } from '@/state/ProfileProvider';
 
 /**
  * Toutes les recettes sont connues à la compilation : l'export web produit un fichier HTML par
@@ -85,9 +90,24 @@ export function generateMetadata(_requete: unknown, { slug }: Record<string, str
 }
 
 export default function RecettePage() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, repas: repasDemande } = useLocalSearchParams<{ slug: string; repas?: string }>();
   const recette = getRecipe(slug ?? '');
   const large = useLarge();
+  const { metrics } = useProfile();
+
+  /**
+   * Le repas pour lequel la part est calculée.
+   *
+   * « Manger » l'indique dans l'adresse (`?repas=soir`) ; sinon c'est le premier repas auquel la
+   * recette se prête. L'adresse n'est lue que dans un effet, jamais au premier rendu : le fichier
+   * livré a été produit sans paramètre, et un premier rendu qui en tiendrait compte ne lui
+   * ressemblerait plus — React refuserait l'hydratation. C'est la même retenue que pour le profil.
+   */
+  const moment = recette?.moment ?? 'plat';
+  const [repas, setRepas] = useState<CleRepas>(() => repasPossibles(moment)[0]);
+  useEffect(() => {
+    setRepas(lireRepas(repasDemande, moment));
+  }, [repasDemande, moment]);
 
   if (!recette) {
     return (
@@ -100,6 +120,9 @@ export default function RecettePage() {
     );
   }
 
+  const part = metrics
+    ? partDuRepas({ kcal: recette.kcal, prot: recette.proteines }, metrics, repas)
+    : null;
   const total = dureeTotale(recette);
   const reperes = [
     { t: 'Préparation', v: `${recette.preparation} min` },
@@ -168,7 +191,10 @@ export default function RecettePage() {
 
         <Prose blocks={recette.introBlocks} className="mb-5" />
 
-        <RecetteAtelier recette={recette} />
+        <VotrePart moment={recette.moment} part={part} onRepas={setRepas} />
+
+        {/* `key` : une autre recette repart d'un sélecteur vierge et de cases décochées. */}
+        <RecetteAtelier key={recette.slug} recette={recette} part={part} />
 
         <Prose blocks={recette.suiteBlocks} />
       </Page>
