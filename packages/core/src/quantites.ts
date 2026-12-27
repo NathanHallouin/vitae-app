@@ -92,7 +92,7 @@ const INVARIABLES = new Set([
  * accord, diviser une recette par deux donne « 1 carottes », ce qui saute aux yeux sur une page
  * dont tout le reste est soigné.
  */
-function accorder(mot: string, quantite: number): string {
+export function accorder(mot: string, quantite: number): string {
   const nu = mot.replace(/[.,;:]$/, '');
   const ponctuation = mot.slice(nu.length);
   const bas = nu.toLowerCase();

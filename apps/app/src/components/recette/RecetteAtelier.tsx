@@ -1,4 +1,5 @@
 import type { Recipe } from '@vitae/content';
+import { TEXTES_COURSES } from '@vitae/core/courses';
 import { fmtPortions } from '@vitae/core/format';
 import { enPortions, type Part, portionsDeDepart, TEXTES_PART } from '@vitae/core/menu';
 import { scaleIngredient } from '@vitae/core/quantites';
@@ -6,9 +7,9 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Chiffre from '@/components/ui/Chiffre';
-import Icon from '@/components/ui/Icon';
+import Cochable from '@/components/ui/Cochable';
 import { Card, cx } from '@/components/ui/primitives';
-import { usePalette } from '@/theme/palette';
+import AjoutCourses from './AjoutCourses';
 
 /**
  * Le plan de travail d'une recette : portions, ingrédients à cocher, étapes à suivre.
@@ -56,6 +57,7 @@ export default function RecetteAtelier({
         onChange={setPortions}
         kcal={recette.kcal}
         proteines={recette.proteines}
+        slug={recette.slug}
       />
 
       <Section
@@ -110,12 +112,14 @@ function Portions({
   onChange,
   kcal,
   proteines,
+  slug,
 }: {
   valeur: number;
   base: number;
   onChange: (n: number) => void;
   kcal: number;
   proteines: number;
+  slug: string;
 }) {
   return (
     <Card className="mb-3 px-5 py-5">
@@ -164,6 +168,14 @@ function Portions({
           Quantités ajustées depuis la recette d’origine, prévue pour {base} portions.
         </Text>
       ) : null}
+
+      {/* Ici et non sous les ingrédients : c'est le nombre de portions réglé juste au-dessus qui
+          part sur la liste, et les deux doivent se lire ensemble. */}
+      <AjoutCourses
+        className="mt-4"
+        plats={[{ slug, portions: valeur }]}
+        libelle={TEXTES_COURSES.ajouter}
+      />
     </Card>
   );
 }
@@ -239,61 +251,6 @@ function Section({
       <Text className="font-sans mb-2 text-small text-muted">{consigne}</Text>
       <View>{children}</View>
     </Card>
-  );
-}
-
-/** Ligne cochable : toute la ligne est la cible, on ne vise pas une case de 16 px. */
-function Cochable({
-  fait,
-  onPress,
-  children,
-  puce,
-}: {
-  fait: boolean;
-  onPress: () => void;
-  children: ReactNode;
-  /** numéro affiché tant que la case est vide, pour les étapes */
-  puce?: number;
-}) {
-  const palette = usePalette();
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: fait }}
-      onPress={onPress}
-      className={cx(
-        'w-full flex-row items-start gap-3 rounded-control px-2 py-[10px] active:bg-surface2',
-        // La ligne faite garde un fond, et pas seulement un texte barré : sur une liste de neuf
-        // ingrédients lue à un mètre au-dessus d'un plan de travail, la rature seule se perd.
-        fait && 'bg-surface2',
-      )}
-    >
-      <View
-        className={cx(
-          'mt-[1px] size-6 flex-none items-center justify-center rounded-md border-2',
-          fait ? 'border-primary-ink bg-primary-ink' : 'border-line-strong',
-        )}
-      >
-        {fait ? (
-          <Icon name="coche" size={15} color={palette.onPrimary} />
-        ) : puce !== undefined ? (
-          <Text
-            style={{ fontVariant: ['tabular-nums'] }}
-            className="text-caption font-sans-bold text-muted2"
-          >
-            {puce}
-          </Text>
-        ) : null}
-      </View>
-      <Text
-        className={cx(
-          'font-sans flex-1 text-body leading-[24px]',
-          fait ? 'text-faint line-through' : 'text-ink',
-        )}
-      >
-        {children}
-      </Text>
-    </Pressable>
   );
 }
 

@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASES, SLOTS } from '@vitae/core/recipes';
 import matter from 'gray-matter';
+import { refuserSlugReserve } from './slugs';
 import type { Block, Recipe, RecipeMeta } from './types';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -152,6 +153,8 @@ function enBlocs(markdown: string): Block[] {
 }
 
 async function lireRecette(slug: string): Promise<Recipe> {
+  // Avant toute lecture : un nom pris par une page fixe casse la compilation, et dit pourquoi.
+  refuserSlugReserve(slug);
   const brut = await readFile(path.join(RACINE, `${slug}.md`), 'utf8');
 
   /**

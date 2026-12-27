@@ -10,6 +10,7 @@
  */
 
 import type { GoalKey, Sexe } from './constants';
+import type { Coche } from './courses';
 import { todayISO } from './date';
 import { type CleRepas, EXCLUSIONS, type Exclusion, REPAS } from './recipes';
 import { ajouterPesee, type Pesee, POIDS_MAX, POIDS_MIN } from './suivi';
@@ -534,8 +535,88 @@ export function saveMenu(choix: ChoixDuJour, aujourdhui: string = todayISO()): b
   return ecrireCle(MENU_KEY, JSON.stringify({ v: MENU_VERSION, jour: aujourdhui, repas: choix }));
 }
 
+/**
+ * La liste de courses : les plats qu'on va cuisiner, et ce qui est déjà dans le panier.
+ *
+ * Les articles eux-mêmes ne sont pas enregistrés. Ils se recalculent à chaque affichage depuis les
+ * recettes (`courses.ts`) : une recette corrigée entre-temps corrige la liste, et il n'y a pas deux
+ * versions d'une même quantité à garder d'accord. Une coche porte le texte de l'article au moment
+ * où il a été coché, ce qui la fait tomber seule quand la quantité change.
+ *
+ * Pas de date, contrairement au menu : on fait ses courses pour plusieurs jours, et c'est à
+ * l'utilisateur de vider sa liste.
+ */
+export const COURSES_KEY = 'vitae.v1.courses';
+
+const COURSES_VERSION = 1;
+
+/** Au-delà, ce n'est plus une tablée : c'est le plafond du sélecteur de portions de la fiche. */
+const PORTIONS_MAX = 24;
+
+export interface Courses {
+  plats: { slug: string; portions: number }[];
+  faits: Coche[];
+}
+
+/**
+ * Lit la liste entrée par entrée : ce qui est lisible est gardé, le reste tombe seul.
+ *
+ * Un plat sans slug, ou dont les portions ne sont pas un nombre entre 0 exclu et 24, n'a pas de
+ * sens à cuisiner ; un slug répété ne compte qu'une fois, une coche répétée aussi.
+ */
+export function parseCourses(raw: string | null): Courses {
+  const vide: Courses = { plats: [], faits: [] };
+  if (!raw) return vide;
+
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return vide;
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return vide;
+
+  const enveloppe = data as Record<string, unknown>;
+  if (enveloppe.v !== COURSES_VERSION) return vide;
+
+  const plats: Courses['plats'] = [];
+  for (const entree of Array.isArray(enveloppe.plats) ? enveloppe.plats : []) {
+    if (typeof entree !== 'object' || entree === null) continue;
+    const { slug, portions } = entree as Record<string, unknown>;
+    if (typeof slug !== 'string' || !slug || plats.some((p) => p.slug === slug)) continue;
+    if (typeof portions !== 'number' || !(portions > 0) || portions > PORTIONS_MAX) continue;
+    plats.push({ slug, portions });
+  }
+
+  const faits: Coche[] = [];
+  for (const entree of Array.isArray(enveloppe.faits) ? enveloppe.faits : []) {
+    if (typeof entree !== 'object' || entree === null) continue;
+    const { cle, texte } = entree as Record<string, unknown>;
+    if (typeof cle !== 'string' || typeof texte !== 'string') continue;
+    if (faits.some((f) => f.cle === cle)) continue;
+    faits.push({ cle, texte });
+  }
+
+  return { plats, faits };
+}
+
+export function loadCourses(): Courses {
+  return parseCourses(lireCle(COURSES_KEY));
+}
+
+export function saveCourses(courses: Courses): boolean {
+  return ecrireCle(COURSES_KEY, JSON.stringify({ v: COURSES_VERSION, ...courses }));
+}
+
 /** Les clés dont un changement, venu d'un autre onglet, doit se voir dans celui-ci. */
-const CLES_AFFICHEES: string[] = [PROFILE_KEY, SUIVI_KEY, LU_KEY, MENU_KEY, FAVORIS_KEY];
+const CLES_AFFICHEES: string[] = [
+  PROFILE_KEY,
+  SUIVI_KEY,
+  LU_KEY,
+  MENU_KEY,
+  FAVORIS_KEY,
+  COURSES_KEY,
+];
 
 /** Vrai si un changement sur cette clé touche ce qu'affiche l'application ; `null` = tout vidé. */
 export function concerneLesDonnees(key: string | null): boolean {

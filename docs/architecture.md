@@ -9,7 +9,7 @@ Un dépôt, quatre paquets, deux cibles de livraison.
 ```
 apps/app/            application Expo — iOS, Android, et le site par export statique
 packages/core/       métier pur : calculs, plan, entraînement, recettes, persistance, textes
-packages/content/    62 recettes en Markdown, compilées en module TypeScript, et leur recherche
+packages/content/    62 recettes en Markdown, compilées en module TypeScript, leur recherche, et le pont vers le moteur et la liste de courses
 tools/               scripts de génération (jetons, icônes, polices, sitemap, manifeste, service worker)
 store/               fiches App Store et Play Store, conformité
 ```
@@ -38,15 +38,17 @@ ligne de JavaScript. La CI le vérifie sur le fichier produit, pas sur l'intenti
 | `constants.ts` | données de référence et libellés en langage courant |
 | `training.ts` | séances de renforcement, adaptées à l'âge, au sexe, au poids, au métabolisme et à l'objectif |
 | `neat.ts` | mouvement du quotidien (NEAT), tenu à part des séances |
-| `recipes.ts` | suggestions par repas : recettes de l'application d'abord, plats extérieurs ensuite |
+| `recipes.ts` | le moteur des propositions : deux recettes par repas, tirées chaque jour dans le catalogue que l'appelant lui passe ; filtres, plancher de densité, variété, plats retenus et recettes gardées |
+| `menu.ts` | le menu du jour : la part d'un plat pour un repas, le total de ce qui est choisi, et les textes qui le disent |
+| `courses.ts` | la liste de courses : lire une ligne d'ingrédient, n'additionner que ce qui est sûr, écrire le texte à partager |
 | `nutrition.ts` | conseils alimentaires selon l'objectif |
 | `quantites.ts` | mise à l'échelle des quantités d'une recette |
 | `rappels.ts` | rappels anti-sédentarité : plages horaires, créneaux, messages, réglage persisté |
 | `suivi.ts` | pesées dans le temps : tendance, courbe, comparaison au plan |
 | `donnees.ts` | modifier ce qui est enregistré sans en perdre : relire avant d'écrire, restaurer en bloc, dire ce qui a échoué |
-| `sauvegarde.ts` | export et import des données locales, en JSON |
+| `sauvegarde.ts` | export et import des données locales, en JSON : profil, pesées, notions lues, recettes gardées. Le menu et la liste de courses, choses de la semaine, n'y sont pas |
 | `state.ts` | état du formulaire de saisie et validation |
-| `storage.ts` | profil, pesées, notions lues et dernière ouverture, versionnés (`vitae.v1.profile`, `vitae.v1.suivi`, `vitae.v1.lu`, `vitae.v1.ouverture`), support **injecté**. Un historique illisible est copié sous `vitae.v1.suivi.secours` avant d'être remplacé, et sort avec la sauvegarde |
+| `storage.ts` | profil, pesées, notions lues, dernière ouverture, menu du jour, recettes gardées et liste de courses, versionnés (`vitae.v1.profile`, `vitae.v1.suivi`, `vitae.v1.lu`, `vitae.v1.ouverture`, `vitae.v1.menu`, `vitae.v1.favoris`, `vitae.v1.courses`), support **injecté**. Le menu porte sa date et ne vaut que pour elle. Un historique illisible est copié sous `vitae.v1.suivi.secours` avant d'être remplacé, et sort avec la sauvegarde |
 | `format.ts` | formats français (espace insécable, virgule décimale, `−` U+2212) |
 | `date.ts` | âge calculé depuis la date de naissance, fraîcheur du poids (7 jours) |
 | `tokens.ts` | palette claire et sombre, échelle typographique, rayons |

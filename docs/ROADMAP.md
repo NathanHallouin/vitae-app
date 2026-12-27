@@ -265,30 +265,41 @@ Tout ce qui suit tient dans le navigateur et s'appuie sur le module de stockage 
   ayant son historique. Sans comptes, la limite à assumer et à afficher : les profils sont liés au
   navigateur, pas à une identité.
 - **Catalogue de recettes : fait.**
-  Soixante-deux recettes couvrent une journée entière sans aucun lien extérieur, sur les quatre
-  objectifs et avec chacun des filtres d'ingrédients — y compris « végétarien et sans œufs », qui
-  était le dernier trou. Les propositions renvoyant vers Marmiton ou Femme Actuelle ont disparu de
-  l'écran « Ce que je mange ».
-  Trois tests gardent cet état : aucune proposition extérieure sur trente-six combinaisons de
-  profil, aucun titre qui double un plat du catalogue extérieur, et des valeurs nutritionnelles
-  cohérentes entre elles.
+  Soixante-deux recettes couvrent une journée entière, sur les quatre objectifs. Le catalogue
+  extérieur de soixante-seize plats — des recherches sur Marmiton ou Femme Actuelle — a été retiré
+  avec `expo-web-browser` : le moteur ne propose plus que des recettes de l'application, et dit en
+  une phrase quand des filtres ne laissent rien pour un repas.
   L'index des recettes a sa recherche et ses filtres : texte libre sur le titre, la description et
   les ingrédients, moment de la journée, durée totale, exclusions d'ingrédients — les mêmes que sur
-  « Ce que je mange » —, et quatre classements. Tout se fait en mémoire, sans index ni délai.
+  « Manger » —, et quatre classements. Tout se fait en mémoire, sans index ni délai.
+  Les soixante-deux photos sont en place sur le site. En natif elles ne s'affichent pas, par
+  décision (`apps/app/src/lib/photos.ts`).
   Ce qui reste :
   - **Faire relire les valeurs nutritionnelles.** Elles sont estimées à partir des ingrédients, pas
     mesurées. Sur soixante-deux fiches d'une application de santé, un œil de diététicien avant
     publication n'est pas du luxe.
-  - **Le catalogue extérieur de 76 plats** ne sert plus qu'aux combinaisons de filtres non testées.
-    Le retirer un jour supprimerait toute dépendance à un site tiers ; le garder coûte peu.
-  - **Photographier les recettes** : la chaîne est prête et n'attend que les fichiers. Déposer
-    `photos/<slug>.jpg` et lancer `bun run generate` suffit — trois largeurs en AVIF et WebP, un
-    aperçu flou, le champ `image` du JSON-LD, et le catalogue qui bascule en grille photo une fois
-    les soixante-deux réunies. `photos/CHOIX.md` dit ce que chaque photo doit montrer, et
-    `photos/README.md` ce que la licence doit permettre. Reste à les prendre ou à les acquérir.
+  - **Des petits-déjeuners sans laitages.** Avec le filtre « sans laitages » il n'en reste que
+    quatre, tous aux œufs ; avec « sans laitages » et « sans œufs », aucun, et l'écran le dit. Un
+    test nomme ce trou (`packages/content/src/suggestions.test.ts`) : il échouera, et devra être
+    retourné, le jour où une recette le comble.
+  - **La permission `INTERNET` d'Android** n'a plus d'usage connu depuis le retrait des liens
+    extérieurs. Elle n'a pas été retirée : cela demande un essai sur appareil.
   - **Porter les critères de recherche dans l'adresse**, si un jour on veut partager « les recettes
     végétariennes de moins de 30 minutes ». Aujourd'hui ils vivent dans l'état de l'écran, pour que
     la page livrée aux moteurs contienne bien les soixante-deux recettes.
+- **Menu du jour, recettes gardées, liste de courses : fait.**
+  « Manger » propose deux recettes par repas, tirées chaque jour ; « Choisir » en fixe une pour la
+  journée, et le total de ce qui est choisi se lit face au repère — en une phrase, jamais en jauge,
+  et sans rien garder des jours passés. La fiche d'une recette dit la part de son lecteur pour le
+  repas, et peut la mettre au menu. « Garder » retient une recette : elle passe en tête du
+  catalogue et des propositions, à garde-fous égaux. La liste de courses additionne les
+  ingrédients des plats choisis quand c'est sûr, se coche et se partage en texte.
+  Ce qui reste :
+  - **Rapprocher les ingrédients voisins.** La liste laisse côte à côte « cumin » et « cumin
+    moulu », « 800 g de courgettes » et « 4 courgettes » : dans le doute, deux lignes restent deux
+    lignes. Les réunir demande de normaliser l'écriture des recettes, pas de deviner.
+  - **La liste et le menu ne sont pas dans la sauvegarde** : ce sont des choses de la semaine. Les
+    recettes gardées, elles, y sont.
 - **Choix du menu** : 1 j
   La journée type est faite (`packages/core/src/nutrition.ts`). Reste à proposer des variantes : version
   végétarienne, sans lactose, et un bouton « une autre journée » qui change les sources.

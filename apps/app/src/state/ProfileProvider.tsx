@@ -14,10 +14,14 @@ import { nombreSaisi } from '@vitae/core/format';
 
 import { type CleCible, computeMetrics, type Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
+import type { Article, Coche } from '@vitae/core/courses';
 import { ageFrom, isWeightStale, todayISO } from '@vitae/core/date';
 import {
+  ajouterAuxCourses as ajouterPlats,
   basculerFavori as basculer,
   choisirPlat as choisir,
+  cocherArticle as cocher,
+  type EcritureCourses,
   type EcritureMenu,
   type EcriturePesees,
   type EcritureProfil,
@@ -27,14 +31,18 @@ import {
   libererPlat as liberer,
   modifierProfil,
   restaurerDonnees,
+  retirerDesCourses as retirerPlat,
   supprimerPesee as supprimer,
+  viderCourses as vider,
 } from '@vitae/core/donnees';
 import type { CleRepas, Exclusion } from '@vitae/core/recipes';
 import type { Sauvegarde } from '@vitae/core/sauvegarde';
 import type { StaleWeight } from '@vitae/core/state';
 import {
   type ChoixDuJour,
+  type Courses,
   datePoids,
+  loadCourses,
   loadFavoris,
   loadLu,
   loadMenu,
@@ -82,6 +90,8 @@ interface Donnees {
   menu: { jour: string; choix: ChoixDuJour };
   /** les slugs des recettes gardées */
   favoris: string[];
+  /** la liste de courses : les plats à cuisiner, et ce qui est déjà coché */
+  courses: Courses;
   /**
    * Ce que le stockage a refusé d'écrire, et qui ne vaut donc que pour la session.
    *
@@ -89,7 +99,7 @@ interface Donnees {
    * l'écran prime sur le stockage — on le passe aux écritures suivantes, et une relecture ne
    * l'efface pas. Sans cela, le second plat choisi en navigation privée effacerait le premier.
    */
-  session: { menu: boolean; favoris: boolean };
+  session: { menu: boolean; favoris: boolean; courses: boolean };
 }
 
 /**
@@ -106,7 +116,8 @@ function vide(): Donnees {
     lu: [],
     menu: { jour: todayISO(), choix: {} },
     favoris: [],
-    session: { menu: false, favoris: false },
+    courses: { plats: [], faits: [] },
+    session: { menu: false, favoris: false, courses: false },
   };
 }
 
@@ -120,7 +131,8 @@ function lire(): Donnees {
     lu: loadLu(),
     menu: { jour, choix: loadMenu(jour) },
     favoris: loadFavoris(),
-    session: { menu: false, favoris: false },
+    courses: loadCourses(),
+    session: { menu: false, favoris: false, courses: false },
   };
 }
 
@@ -169,6 +181,16 @@ interface ProfileValue {
   favoris: string[];
   /** garde une recette, ou l'oublie si elle l'était */
   basculerFavori: (slug: string) => void;
+  /** la liste de courses : les plats à cuisiner et les articles cochés */
+  courses: Courses;
+  /** vrai quand la liste n'a pas pu être enregistrée et ne vaut que pour cette session */
+  coursesDeSession: boolean;
+  /** met des plats sur la liste ; un plat déjà présent change seulement de portions */
+  ajouterAuxCourses: (plats: Courses['plats']) => void;
+  /** retire un plat ; `restants` est la liste sans lui, pour oublier les coches devenues sans objet */
+  retirerDesCourses: (slug: string, restants: Article[]) => void;
+  cocherArticle: (coche: Coche, fait: boolean) => void;
+  viderCourses: () => void;
   /** rend `false` si l'écriture n'a pas abouti — stockage plein, navigation privée verrouillée */
   ajouterPesee: (pesee: Pesee) => boolean;
   supprimerPesee: (date: string) => void;
@@ -186,7 +208,7 @@ export function useProfile(): ProfileValue {
 }
 
 export default function ProfileProvider({ children }: { children: ReactNode }) {
-  const [{ profile, nonEnregistre, pesees, lu, menu, favoris, session }, setDonnees] =
+  const [{ profile, nonEnregistre, pesees, lu, menu, favoris, courses, session }, setDonnees] =
     useState<Donnees>(() => (LECTURE_IMMEDIATE ? lire() : vide()));
   const [targetKey, setTargetKey] = useState<CleCible | null>(null);
   const [coursRepousse, setCoursRepousse] = useState(false);
@@ -195,10 +217,17 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
     // Sur le web seulement : rattrape la lecture qui ne pouvait pas avoir lieu au premier rendu.
     if (LECTURE_IMMEDIATE) return;
     const donnees = lire();
-    // Les pesées, le cours et les recettes gardées comptent même sans profil : on peut avoir tout
-    // effacé et gardé sa courbe, lire les seize notions ou garder dix recettes sans jamais remplir
-    // le formulaire. Le menu, lui, ne s'affiche qu'avec un profil.
-    if (donnees.profile || donnees.pesees.length || donnees.lu.length || donnees.favoris.length) {
+    // Les pesées, le cours, les recettes gardées et la liste de courses comptent même sans
+    // profil : on peut avoir tout effacé et gardé sa courbe, lire les seize notions, garder dix
+    // recettes ou en mettre trois sur sa liste sans jamais remplir le formulaire. Le menu, lui, ne
+    // s'affiche qu'avec un profil.
+    if (
+      donnees.profile ||
+      donnees.pesees.length ||
+      donnees.lu.length ||
+      donnees.favoris.length ||
+      donnees.courses.plats.length
+    ) {
       setDonnees(donnees);
     }
   }, []);
@@ -249,9 +278,11 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
               ? { menu: avant.menu }
               : {}),
             ...(avant.session.favoris ? { favoris: avant.favoris } : {}),
+            ...(avant.session.courses ? { courses: avant.courses } : {}),
             session: {
               menu: avant.session.menu && avant.menu.jour === donnees.menu.jour,
               favoris: avant.session.favoris,
+              courses: avant.session.courses,
             },
           };
         }),
@@ -364,6 +395,35 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
     [favoris, session.favoris],
   );
 
+  /** Affiche la liste réellement enregistrée — ou celle de la session, si le stockage a refusé. */
+  const afficherCourses = useCallback(({ ecrit, courses: liste }: EcritureCourses) => {
+    setDonnees((avant) => ({
+      ...avant,
+      courses: liste,
+      session: { ...avant.session, courses: !ecrit },
+    }));
+  }, []);
+
+  const coursesDeSession = session.courses ? courses : null;
+
+  const ajouterAuxCourses = useCallback(
+    (plats: Courses['plats']) => afficherCourses(ajouterPlats(plats, coursesDeSession)),
+    [afficherCourses, coursesDeSession],
+  );
+
+  const retirerDesCourses = useCallback(
+    (slug: string, restants: Article[]) =>
+      afficherCourses(retirerPlat(slug, restants, coursesDeSession)),
+    [afficherCourses, coursesDeSession],
+  );
+
+  const cocherArticle = useCallback(
+    (coche: Coche, fait: boolean) => afficherCourses(cocher(coche, fait, coursesDeSession)),
+    [afficherCourses, coursesDeSession],
+  );
+
+  const viderCourses = useCallback(() => afficherCourses(vider()), [afficherCourses]);
+
   /**
    * Note qu'une notion a été lue.
    *
@@ -460,6 +520,12 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       verifierLeJour,
       favoris,
       basculerFavori,
+      courses,
+      coursesDeSession: session.courses,
+      ajouterAuxCourses,
+      retirerDesCourses,
+      cocherArticle,
+      viderCourses,
       ajouterPesee,
       supprimerPesee,
       restaurer,
@@ -487,6 +553,12 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       verifierLeJour,
       favoris,
       basculerFavori,
+      courses,
+      session.courses,
+      ajouterAuxCourses,
+      retirerDesCourses,
+      cocherArticle,
+      viderCourses,
       ajouterPesee,
       supprimerPesee,
       restaurer,

@@ -1,6 +1,7 @@
-import { platsMaison } from '@vitae/content';
+import { getRecipe, platsMaison } from '@vitae/content';
 import type { Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
+import { portionsACuisiner, TEXTES_COURSES } from '@vitae/core/courses';
 import { kcal } from '@vitae/core/format';
 import {
   introMenu,
@@ -23,6 +24,7 @@ import {
 import { Link, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import AjoutCourses from '@/components/recette/AjoutCourses';
 import Icon from '@/components/ui/Icon';
 import { Bullet, Card, cx } from '@/components/ui/primitives';
 import TitreCarte from '@/components/ui/TitreCarte';
@@ -82,6 +84,19 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
   const total = totalDuMenu(meals, metrics);
   const phrases = total ? phrasesMenu(total) : null;
   const tips = eatingTips(metrics);
+
+  // Ce qu'on cuisine pour chaque plat retenu : la recette entière, ou sa part si elle est plus
+  // grande. C'est cela qui part sur la liste de courses, pas la portion et demie de l'assiette.
+  const aCuisiner = meals.flatMap((meal) => {
+    const recette = meal.retenu ? getRecipe(meal.retenu.slug) : null;
+    if (!meal.retenu || !recette) return [];
+    return [
+      {
+        slug: recette.slug,
+        portions: portionsACuisiner(recette.portions, meal.retenu.portions),
+      },
+    ];
+  });
   const collation = phraseCollation(snackKcal(metrics));
 
   const basculer = (key: Exclusion) => {
@@ -191,6 +206,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
           <Text className="font-sans mt-[2px] text-small leading-[20px] text-muted">
             {phrases.suite ?? collation}
           </Text>
+          <AjoutCourses className="mt-3" plats={aCuisiner} libelle={TEXTES_COURSES.ajouterMenu} />
         </View>
       ) : null}
 

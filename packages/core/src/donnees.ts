@@ -9,10 +9,13 @@
  * le vérifier : le code était dans un composant, le seul endroit que les tests n'atteignent pas.
  */
 
+import { type Article, type Coche, estCoche } from './courses';
 import { isWeightStale, todayISO } from './date';
 import type { CleRepas } from './recipes';
 import {
   type ChoixDuJour,
+  COURSES_KEY,
+  type Courses,
   clearProfile,
   datePoids,
   ecrireCle,
@@ -20,6 +23,7 @@ import {
   FAVORIS_KEY,
   LU_KEY,
   lireCle,
+  loadCourses,
   loadFavoris,
   loadMenu,
   loadProfile,
@@ -31,6 +35,7 @@ import {
   SECOURS_KEY,
   type StoredProfile,
   SUIVI_KEY,
+  saveCourses,
   saveFavoris,
   saveLu,
   saveMenu,
@@ -242,14 +247,83 @@ export function basculerFavori(slug: string, session: string[] | null = null): E
   return { ecrit, favoris: ecrit ? loadFavoris() : favoris };
 }
 
+export interface EcritureCourses {
+  /** faux : la liste ne vaut que pour la session en cours */
+  ecrit: boolean;
+  courses: Courses;
+}
+
+/** Même contrat que le menu : un refus rend la liste voulue, que l'appelant repasse en `session`. */
+function ecrireCourses(courses: Courses): EcritureCourses {
+  const ecrit = saveCourses(courses);
+  return { ecrit, courses: ecrit ? loadCourses() : courses };
+}
+
 /**
- * « Tout effacer » : le profil, les pesées, les copies de secours, le menu du jour et les recettes
- * gardées.
+ * Met des plats sur la liste de courses.
+ *
+ * Un plat déjà présent n'est pas dédoublé : ses portions sont remplacées, à sa place. Ajouter
+ * deux fois le chili, c'est avoir changé d'avis sur le nombre de convives, pas vouloir en cuisiner
+ * deux marmites.
+ */
+export function ajouterAuxCourses(
+  plats: Courses['plats'],
+  session: Courses | null = null,
+): EcritureCourses {
+  const avant = session ?? loadCourses();
+  const suivants = avant.plats.map((p) => plats.find((n) => n.slug === p.slug) ?? p);
+  for (const plat of plats) {
+    if (!suivants.some((p) => p.slug === plat.slug)) suivants.push(plat);
+  }
+  return ecrireCourses({ ...avant, plats: suivants });
+}
+
+/**
+ * Retire un plat de la liste.
+ *
+ * `restants` est la liste telle qu'elle sera sans lui, que seul l'appelant sait calculer — ce
+ * module ne connaît pas les recettes. Les coches qui n'y correspondent plus à rien sont oubliées :
+ * gardées, elles ressortiraient le jour où le plat revient sur la liste, et l'on rentrerait sans
+ * les oignons parce qu'on les avait achetés la semaine d'avant. Sans `restants`, les coches restent.
+ */
+export function retirerDesCourses(
+  slug: string,
+  restants?: Article[],
+  session: Courses | null = null,
+): EcritureCourses {
+  const avant = session ?? loadCourses();
+  return ecrireCourses({
+    plats: avant.plats.filter((p) => p.slug !== slug),
+    faits: restants
+      ? avant.faits.filter((f) => restants.some((a) => estCoche(a, [f])))
+      : avant.faits,
+  });
+}
+
+/** Coche un article, ou le décoche. Une seule coche par article : la plus récente. */
+export function cocherArticle(
+  coche: Coche,
+  fait: boolean,
+  session: Courses | null = null,
+): EcritureCourses {
+  const avant = session ?? loadCourses();
+  const autres = avant.faits.filter((f) => f.cle !== coche.cle);
+  return ecrireCourses({ ...avant, faits: fait ? [...autres, coche] : autres });
+}
+
+/** Vide la liste : les plats et les coches. */
+export function viderCourses(): EcritureCourses {
+  return ecrireCourses({ plats: [], faits: [] });
+}
+
+/**
+ * « Tout effacer » : le profil, les pesées, les copies de secours, le menu du jour, les recettes
+ * gardées et la liste de courses.
  *
  * Les clés sont retirées et non vidées par `saveSuivi([])`, qui mettrait de côté un historique
  * illisible — soit une donnée de santé conservée par le bouton qui promet de l'effacer. Le cours,
- * lui, reste : c'est une lecture, pas une donnée personnelle. Le menu et les recettes gardées
- * partent : ce qu'on choisit de manger dit un régime.
+ * lui, reste : c'est une lecture, pas une donnée personnelle. Le menu, les recettes gardées et la
+ * liste de courses partent : ce qu'on choisit de manger dit un régime.
  */
 export function effacerDonnees(): boolean {
   return [
@@ -258,5 +332,6 @@ export function effacerDonnees(): boolean {
     effacerCle(SECOURS_KEY),
     effacerCle(MENU_KEY),
     effacerCle(FAVORIS_KEY),
+    effacerCle(COURSES_KEY),
   ].every(Boolean);
 }

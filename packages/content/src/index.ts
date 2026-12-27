@@ -9,6 +9,7 @@
  * telle quelle, et les pages du site n'ont pas eu à changer de forme.
  */
 
+import type { PlatACuisiner } from '@vitae/core/courses';
 import { type Ingredient, type Recipe as PlatSuggere, platMaison } from '@vitae/core/recipes';
 import { RECETTES } from './recettes.generated';
 import type { Recipe } from './types';
@@ -76,3 +77,26 @@ const PLATS: PlatSuggere[] = RECETTES.map((r) =>
     contient: r.contient as Ingredient[],
   }),
 );
+
+/**
+ * Les plats d'une liste de courses, avec ce qu'il faut pour en additionner les ingrédients.
+ *
+ * La liste enregistrée ne garde que des slugs et des portions ; les ingrédients se relisent ici à
+ * chaque fois, si bien qu'une recette corrigée corrige la liste. Une recette retirée du catalogue
+ * depuis est ignorée : son slug reste dans le stockage sans gêner personne.
+ */
+export function platsACuisiner(plats: { slug: string; portions: number }[]): PlatACuisiner[] {
+  return plats.flatMap(({ slug, portions }) => {
+    const recette = getRecipe(slug);
+    if (!recette) return [];
+    return [
+      {
+        slug,
+        titre: recette.titre,
+        portions,
+        portionsRecette: recette.portions,
+        ingredients: recette.ingredients,
+      },
+    ];
+  });
+}

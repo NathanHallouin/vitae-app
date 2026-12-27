@@ -10,21 +10,27 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { isWeightStale } from './date';
 import {
+  ajouterAuxCourses,
   basculerFavori,
   choisirPlat,
+  cocherArticle,
   effacerDonnees,
   enregistrerPesee,
   enregistrerProfil,
   libererPlat,
   modifierProfil,
   restaurerDonnees,
+  retirerDesCourses,
   supprimerPesee,
+  viderCourses,
 } from './donnees';
 import {
+  COURSES_KEY,
   concerneLesDonnees,
   datePoids,
   FAVORIS_KEY,
   lireSecours,
+  loadCourses,
   loadFavoris,
   loadLu,
   loadMenu,
@@ -435,5 +441,146 @@ describe('les recettes gardées', () => {
 
   test('une recette gardée dans un autre onglet concerne celui-ci', () => {
     expect(concerneLesDonnees(FAVORIS_KEY)).toBe(true);
+  });
+});
+
+describe('la liste de courses', () => {
+  const VIDE = { plats: [], faits: [] };
+
+  test('ajouter des plats, puis en retirer un', () => {
+    expect(ajouterAuxCourses([{ slug: 'chili', portions: 4 }])).toEqual({
+      ecrit: true,
+      courses: { plats: [{ slug: 'chili', portions: 4 }], faits: [] },
+    });
+    ajouterAuxCourses([
+      { slug: 'dahl', portions: 2 },
+      { slug: 'curry', portions: 3 },
+    ]);
+    expect(retirerDesCourses('dahl').courses.plats.map((p) => p.slug)).toEqual(['chili', 'curry']);
+    expect(loadCourses().plats).toHaveLength(2);
+  });
+
+  test('ajouter deux fois le même plat remplace ses portions, sans le dédoubler', () => {
+    ajouterAuxCourses([
+      { slug: 'chili', portions: 4 },
+      { slug: 'dahl', portions: 2 },
+    ]);
+    expect(ajouterAuxCourses([{ slug: 'chili', portions: 6 }]).courses.plats).toEqual([
+      { slug: 'chili', portions: 6 },
+      { slug: 'dahl', portions: 2 },
+    ]);
+  });
+
+  test('ajouter relit avant d’écrire : un autre onglet a pu ajouter un plat', () => {
+    ajouterAuxCourses([{ slug: 'chili', portions: 4 }]);
+    contenu.set(
+      COURSES_KEY,
+      JSON.stringify({ v: 1, plats: [{ slug: 'curry', portions: 2 }], faits: [] }),
+    );
+    expect(
+      ajouterAuxCourses([{ slug: 'dahl', portions: 2 }]).courses.plats.map((p) => p.slug),
+    ).toEqual(['curry', 'dahl']);
+  });
+
+  test('cocher puis décocher un article', () => {
+    ajouterAuxCourses([{ slug: 'chili', portions: 4 }]);
+    const oignons = { cle: 'piece|oignon', texte: '2 oignons' };
+    expect(cocherArticle(oignons, true).courses.faits).toEqual([oignons]);
+    // Recocher le même article, dont la quantité a changé, ne laisse pas deux coches pour lui.
+    const trois = { cle: 'piece|oignon', texte: '3 oignons' };
+    expect(cocherArticle(trois, true).courses.faits).toEqual([trois]);
+    expect(cocherArticle(trois, false).courses.faits).toEqual([]);
+  });
+
+  test('retirer un plat garde les coches de ce qui reste, et oublie les autres', () => {
+    // Sans cet élagage, remettre le plat sur la liste la semaine suivante le montrerait à moitié
+    // coché : on rentrerait sans les oignons.
+    ajouterAuxCourses([
+      { slug: 'chili', portions: 4 },
+      { slug: 'dahl', portions: 2 },
+    ]);
+    const oignons = { cle: 'piece|oignon', texte: '2 oignons' };
+    const lentilles = { cle: 'masse|lentille', texte: '200 g de lentilles' };
+    cocherArticle(oignons, true);
+    cocherArticle(lentilles, true);
+    const restants = [{ cle: lentilles.cle, texte: lentilles.texte, recettes: ['Dahl'] }];
+    expect(retirerDesCourses('chili', restants).courses).toEqual({
+      plats: [{ slug: 'dahl', portions: 2 }],
+      faits: [lentilles],
+    });
+  });
+
+  test('vider rend une liste vide, coches comprises', () => {
+    ajouterAuxCourses([{ slug: 'chili', portions: 4 }]);
+    cocherArticle({ cle: 'k', texte: 't' }, true);
+    expect(viderCourses()).toEqual({ ecrit: true, courses: VIDE });
+    expect(loadCourses()).toEqual(VIDE);
+  });
+
+  test('la lecture garde ce qui se lit, entrée par entrée', () => {
+    contenu.set(
+      COURSES_KEY,
+      JSON.stringify({
+        v: 1,
+        plats: [
+          { slug: 'chili', portions: 4 },
+          { slug: 'chili', portions: 2 },
+          { slug: 'zero', portions: 0 },
+          { slug: 'trop', portions: 25 },
+          { slug: 'texte', portions: '4' },
+          { slug: '', portions: 2 },
+          { portions: 2 },
+          'dahl',
+          { slug: 'dahl', portions: 1.5 },
+        ],
+        faits: [{ cle: 'k', texte: 't' }, { cle: 'k', texte: 'u' }, { cle: 3, texte: 't' }, null],
+      }),
+    );
+    expect(loadCourses()).toEqual({
+      plats: [
+        { slug: 'chili', portions: 4 },
+        { slug: 'dahl', portions: 1.5 },
+      ],
+      faits: [{ cle: 'k', texte: 't' }],
+    });
+  });
+
+  test('ce qui ne se lit pas vaut une liste vide', () => {
+    for (const brut of ['{', '[]', '"liste"', JSON.stringify({ v: 2, plats: [], faits: [] })]) {
+      contenu.set(COURSES_KEY, brut);
+      expect(loadCourses()).toEqual(VIDE);
+    }
+    contenu.set(COURSES_KEY, JSON.stringify({ v: 1, plats: 'chili' }));
+    expect(loadCourses()).toEqual(VIDE);
+  });
+
+  test('stockage refusé : la liste vaut pour la session, et se cumule', () => {
+    refusees = (k) => k === COURSES_KEY;
+    const un = ajouterAuxCourses([{ slug: 'chili', portions: 4 }]);
+    expect(un).toEqual({
+      ecrit: false,
+      courses: { plats: [{ slug: 'chili', portions: 4 }], faits: [] },
+    });
+    const deux = ajouterAuxCourses([{ slug: 'dahl', portions: 2 }], un.courses);
+    expect(deux.courses.plats.map((p) => p.slug)).toEqual(['chili', 'dahl']);
+    const coche = cocherArticle({ cle: 'k', texte: 't' }, true, deux.courses);
+    expect(coche).toEqual({
+      ecrit: false,
+      courses: { ...deux.courses, faits: [{ cle: 'k', texte: 't' }] },
+    });
+    expect(retirerDesCourses('chili', undefined, coche.courses).courses.plats).toEqual([
+      { slug: 'dahl', portions: 2 },
+    ]);
+    expect(loadCourses()).toEqual(VIDE);
+  });
+
+  test('« tout effacer » efface la liste', () => {
+    ajouterAuxCourses([{ slug: 'chili', portions: 4 }]);
+    expect(effacerDonnees()).toBe(true);
+    expect(contenu.has(COURSES_KEY)).toBe(false);
+  });
+
+  test('une liste modifiée dans un autre onglet concerne celui-ci', () => {
+    expect(concerneLesDonnees(COURSES_KEY)).toBe(true);
   });
 });

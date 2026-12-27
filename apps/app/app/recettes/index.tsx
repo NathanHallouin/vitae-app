@@ -6,6 +6,7 @@ import {
   getAllRecipes,
   nombreDePhotos,
 } from '@vitae/content';
+import { compteurCourses, TEXTES_COURSES } from '@vitae/core/courses';
 import { TEXTES_FAVORIS } from '@vitae/core/menu';
 import { SITE_URL } from '@vitae/core/site';
 import { Link } from 'expo-router';
@@ -14,6 +15,7 @@ import { Pressable, Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
 import FiltresRecettes from '@/components/recette/FiltresRecettes';
+import { useListeDeCourses } from '@/components/recette/useListeDeCourses';
 import VisuelRecette from '@/components/recette/VisuelRecette';
 import Icon from '@/components/ui/Icon';
 import IllustrationAucuneRecette from '@/components/ui/illustrations/IllustrationAucuneRecette';
@@ -22,6 +24,7 @@ import Page, { useColumns, useLarge } from '@/components/ui/Page';
 import { Button, Card } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
 import { metadonnees } from '@/lib/metadonnees';
+import { versRoute } from '@/lib/route';
 import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
 
@@ -71,6 +74,7 @@ export default function RecettesIndex() {
   const photosCompletes = nombreDePhotos() >= toutes.length;
   const [saisis, setCriteres] = useState<Criteres>({});
   const { favoris } = useProfile();
+  const courses = useListeDeCourses();
   const palette = usePalette();
 
   /**
@@ -123,6 +127,28 @@ export default function RecettesIndex() {
             </View>
           ) : null}
         </View>
+
+        {/* Le chemin vers la liste de courses, quand il y a une liste. Vide, elle n'a pas besoin de
+            porte d'entrée : on y arrive en y mettant un plat, depuis sa fiche ou depuis « Manger ».
+            Absent du fichier livré, comme tout ce qui vient de l'appareil. */}
+        {courses.plats.length > 0 ? (
+          <Link href={versRoute('/recettes/courses')} asChild>
+            <Pressable
+              accessibilityRole="link"
+              className="mb-4 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-control border border-line bg-surface px-[14px] py-3 active:border-primary-ink"
+            >
+              <Text className="text-base font-sans-medium text-primary-ink">
+                {TEXTES_COURSES.titre}
+              </Text>
+              <Text
+                style={{ fontVariant: ['tabular-nums'] }}
+                className="font-sans text-small text-muted"
+              >
+                {compteurCourses(courses.plats.length, courses.articles)}
+              </Text>
+            </Pressable>
+          </Link>
+        ) : null}
 
         <FiltresRecettes
           criteres={criteres}
