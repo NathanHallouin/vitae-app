@@ -9,6 +9,7 @@ import {
   daysSince,
   formatLongDate,
   isWeightStale,
+  msAvantDemain,
   STALE_WEIGHT_DAYS,
   todayISO,
 } from './date';
@@ -159,5 +160,22 @@ describe('lecture du profil enregistré', () => {
       expect(parseProfile(JSON.stringify({ ...v1, activity }))).not.toBeNull();
     }
     expect(parseProfile(JSON.stringify({ ...v1, activity: 5 }))).toBeNull();
+  });
+});
+
+describe('le prochain minuit', () => {
+  test('ce qu’il reste avant que le jour change, à l’heure locale', () => {
+    expect(msAvantDemain(new Date(2026, 11, 27, 23, 59, 50))).toBe(10_000);
+    expect(msAvantDemain(new Date(2026, 11, 27, 0, 0, 0))).toBe(86_400_000);
+  });
+
+  test('passé ce délai, on est bien le lendemain', () => {
+    // Le dernier jour d'un mois, et le soir d'un changement d'heure : le calcul passe par le
+    // calendrier, pas par « vingt-quatre heures plus tard ».
+    for (const soir of [new Date(2026, 11, 31, 18, 30), new Date(2026, 2, 28, 22, 15)]) {
+      const apres = new Date(soir.getTime() + msAvantDemain(soir));
+      expect(todayISO(apres)).not.toBe(todayISO(soir));
+      expect(todayISO(new Date(apres.getTime() - 1))).toBe(todayISO(soir));
+    }
   });
 });

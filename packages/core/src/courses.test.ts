@@ -18,6 +18,7 @@ import {
   listeDeCourses,
   type PlatACuisiner,
   portionsACuisiner,
+  resteAMettre,
   TEXTES_COURSES,
   texteAPartager,
 } from './courses';
@@ -303,6 +304,36 @@ describe('ce qu’on met sur la liste', () => {
     expect(aCuisinerPourLeMenu([{ slug: 'disparue', portions: 1 }], prevuePour)).toEqual([]);
   });
 
+  test('depuis la fiche, la liste doit dire exactement les portions réglées', () => {
+    const liste = [{ slug: 'chili', portions: 6 }];
+    expect(resteAMettre([{ slug: 'chili', portions: 6 }], liste, false)).toEqual([]);
+    expect(resteAMettre([{ slug: 'chili', portions: 4 }], liste, false)).toEqual([
+      { slug: 'chili', portions: 4 },
+    ]);
+    expect(resteAMettre([{ slug: 'dahl', portions: 2 }], liste, false)).toEqual([
+      { slug: 'dahl', portions: 2 },
+    ]);
+  });
+
+  test('depuis le menu, on ne retire rien à ce qui est déjà prévu en plus grand', () => {
+    // Le chili réglé pour six sur sa fiche — on reçoit — ne retombe pas à quatre parce que le
+    // menu du jour n'en demande que quatre : la liste couvre déjà le menu.
+    const liste = [
+      { slug: 'chili', portions: 6 },
+      { slug: 'dahl', portions: 2 },
+    ];
+    const menu = [
+      { slug: 'chili', portions: 4 },
+      { slug: 'dahl', portions: 4 },
+      { slug: 'tofu', portions: 2 },
+    ];
+    expect(resteAMettre(menu, liste, true)).toEqual([
+      { slug: 'dahl', portions: 4 },
+      { slug: 'tofu', portions: 2 },
+    ]);
+    expect(resteAMettre([{ slug: 'chili', portions: 4 }], liste, true)).toEqual([]);
+  });
+
   test('retirer un plat se dit avec son titre', () => {
     expect(TEXTES_COURSES.retirerLePlat('Chili con carne')).toBe(
       'Retirer « Chili con carne » de la liste',
@@ -325,5 +356,31 @@ describe('ce qu’on met sur la liste', () => {
     expect(TEXTES_COURSES.divers).toBe('Assaisonnements, et ce qui ne se compte pas');
     expect(TEXTES_COURSES.vide.length).toBeGreaterThan(20);
     expect(TEXTES_COURSES.copie.length).toBeGreaterThan(10);
+  });
+});
+
+describe('sans classement à la française', () => {
+  test('la liste se construit quand même, dans l’ordre des caractères', async () => {
+    // `Intl.Collator` était construit au chargement du module : sur un moteur qui ne le fournit
+    // pas, c'est tout écran important la liste qui serait tombé, pas seulement le tri.
+    const vrai = Intl.Collator;
+    // @ts-expect-error on simule un moteur sans `Intl.Collator`
+    Intl.Collator = () => {
+      throw new Error('pas de classement ici');
+    };
+    try {
+      const sansIntl = await import(`./courses.ts?sans-intl=${Date.now()}`);
+      const liste = sansIntl.listeDeCourses([
+        plat('a', ['200 g de riz', '2 oignons']),
+        plat('b', ['150 g de riz', '1 carotte']),
+      ]);
+      expect(liste.comptes.map((a: Article) => a.texte)).toEqual([
+        '1 carotte',
+        '2 oignons',
+        '350 g de riz',
+      ]);
+    } finally {
+      Intl.Collator = vrai;
+    }
   });
 });

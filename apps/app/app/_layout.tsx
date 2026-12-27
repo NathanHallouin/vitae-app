@@ -97,6 +97,7 @@ function Navigation() {
         <Stack.Screen name="index" options={{ animation: reduite ? 'none' : 'fade' }} />
         <Stack.Screen name="recettes/index" />
         <Stack.Screen name="recettes/[slug]" />
+        <Stack.Screen name="recettes/courses" />
         <Stack.Screen name="comprendre/index" />
         <Stack.Screen name="comprendre/[slug]" />
         <Stack.Screen name="reglages" />

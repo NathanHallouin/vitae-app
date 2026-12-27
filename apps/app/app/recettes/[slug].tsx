@@ -12,8 +12,8 @@ import {
 import { choixValides, lireRepas, partDuRepas, repasPossibles } from '@vitae/core/menu';
 import type { CleRepas } from '@vitae/core/recipes';
 import { SITE_NAME, SITE_URL } from '@vitae/core/site';
-import { Link, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
@@ -95,7 +95,15 @@ export default function RecettePage() {
   const { slug, repas: repasDemande } = useLocalSearchParams<{ slug: string; repas?: string }>();
   const recette = getRecipe(slug ?? '');
   const large = useLarge();
-  const { metrics, profile, menu, choisirPlat, libererPlat } = useProfile();
+  const { metrics, profile, menu, choisirPlat, libererPlat, verifierLeJour } = useProfile();
+
+  // « Au menu de ce déjeuner » ne vaut que pour aujourd'hui. Arriver ici après minuit, sans être
+  // repassé par « Manger », affichait encore le plat d'hier comme retenu.
+  useFocusEffect(
+    useCallback(() => {
+      verifierLeJour();
+    }, [verifierLeJour]),
+  );
 
   /**
    * Le repas pour lequel la part est calculée.

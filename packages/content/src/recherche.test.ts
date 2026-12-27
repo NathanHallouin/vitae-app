@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { getAllRecipes } from './index';
-import { aDesCriteres, aplatir, chercherRecettes } from './recherche';
+import { aDesCriteres, aplatir, chercherRecettes, favorisConnus } from './recherche';
 
 const TOUTES = getAllRecipes();
 const slugs = (r: ReturnType<typeof chercherRecettes>) => r.map((x) => x.slug);
@@ -178,5 +178,18 @@ describe('présence de critères', () => {
     expect(aDesCriteres({ moment: 'matin' })).toBe(true);
     expect(aDesCriteres({ dureeMax: 30 })).toBe(true);
     expect(aDesCriteres({ exclusions: ['porc'] })).toBe(true);
+  });
+});
+
+describe('les recettes gardées qui existent encore', () => {
+  test('une recette retirée du catalogue ne compte plus parmi les gardées', () => {
+    // Le stockage garde des slugs, et une recette peut disparaître d'une version à l'autre. Comptée
+    // quand même, elle faisait paraître « Mes recettes » au-dessus d'une grille vide.
+    const [premiere, seconde] = getAllRecipes();
+    expect(favorisConnus(getAllRecipes(), ['disparue'])).toEqual([]);
+    expect(favorisConnus(getAllRecipes(), [seconde.slug, 'disparue', premiere.slug])).toEqual([
+      seconde.slug,
+      premiere.slug,
+    ]);
   });
 });

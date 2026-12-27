@@ -26,6 +26,7 @@ import {
   phrasesPart,
   portionsDeDepart,
   repasPossibles,
+  repasSansRecette,
   TEXTES_FAVORIS,
   TEXTES_MENU,
   TEXTES_PART,
@@ -344,6 +345,32 @@ describe('les quantités ajustées', () => {
     );
     expect(phraseAjustee(4)).toBe(
       'Quantités ajustées depuis la recette d’origine, prévue pour 4 portions.',
+    );
+  });
+});
+
+describe('la collation, quand un repas n’a pas de recette', () => {
+  const m = metriques();
+
+  test('un repas sans plat retenu ni proposition est « sans recette »', () => {
+    const sansMatin = ESSAI.filter((plat) => plat.slot !== 'matin');
+    expect(repasSansRecette(buildRecipeSuggestions(m, 'maintien', sansMatin))).toEqual(['matin']);
+    expect(repasSansRecette(buildRecipeSuggestions(m, 'maintien', ESSAI))).toEqual([]);
+    expect(
+      repasSansRecette(
+        buildRecipeSuggestions(m, 'maintien', ESSAI, { retenus: { midi: 'chili' } }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('la phrase ne compte pas trois repas quand nos recettes n’en couvrent que deux', () => {
+    expect(phraseCollation(261)).toStartWith('Ces trois repas couvrent environ 90\u00a0%');
+    expect(phraseCollation(261, [])).toBe(phraseCollation(261));
+    expect(phraseCollation(261, ['matin'])).toBe(
+      'Avec votre petit-déjeuner, ces repas couvrent environ 90\u00a0% de votre journée. Il reste 261 kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.',
+    );
+    expect(phraseCollation(261, ['matin', 'soir'])).toStartWith(
+      'Avec votre petit-déjeuner et votre dîner, ces repas couvrent',
     );
   });
 });

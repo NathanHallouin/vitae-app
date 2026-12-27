@@ -79,7 +79,14 @@ const adresse = (f: string) => `/${path.relative(DIST, f).split(path.sep).join('
  *
  * L'accueil s'ajoute à part : ce n'est pas une section, c'est la porte.
  */
-const PAGES = ['/', ...new Set(SECTIONS.flatMap((s) => s.prefixes))];
+const PAGES = [
+  '/',
+  ...new Set(SECTIONS.flatMap((s) => s.prefixes)),
+  // La liste de courses n'est le préfixe d'aucune section, et c'est pourtant la page qu'on ouvre
+  // là où le réseau manque : entre deux rayons. Sans elle ici, l'ouvrir à froid hors ligne ne
+  // marchait que si on l'avait déjà visitée en ligne.
+  '/recettes/courses',
+];
 
 const PRECACHE = [
   ...PAGES,
@@ -176,7 +183,11 @@ async function depuisLeReseau(requete, repli) {
     if (reponse.ok) cache.put(requete, reponse.clone());
     return reponse;
   } catch (erreur) {
-    const connue = await cache.match(requete);
+    // Sans tenir compte des paramètres : \`/recettes/chili?repas=soir\` est le même fichier que
+    // \`/recettes/chili\`, et c'est le routeur qui lit le paramètre une fois la page chargée. Une
+    // fiche ouverte depuis « Manger » restait sinon introuvable hors ligne tant qu'on ne l'avait
+    // pas visitée sous cette adresse-là exactement.
+    const connue = await cache.match(requete, { ignoreSearch: true });
     if (connue) return connue;
     // Hors ligne sur une page jamais visitée : l'accueil vaut mieux que l'erreur du navigateur,
     // le routeur reprenant la main une fois l'application chargée.

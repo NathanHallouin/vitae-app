@@ -15,7 +15,7 @@ import { nombreSaisi } from '@vitae/core/format';
 import { type CleCible, computeMetrics, type Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
 import type { Article, Coche } from '@vitae/core/courses';
-import { ageFrom, isWeightStale, todayISO } from '@vitae/core/date';
+import { ageFrom, isWeightStale, msAvantDemain, todayISO } from '@vitae/core/date';
 import {
   ajouterAuxCourses as ajouterPlats,
   basculerFavori as basculer,
@@ -261,6 +261,23 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       if (etat === 'active') verifierLeJour();
     });
     return () => abonnement.remove();
+  }, [verifierLeJour]);
+
+  // Reste l'écran qui ne bouge pas : une fiche ou « Manger » ouverts à 23 h 50 et encore sous les
+  // yeux à minuit dix, sans focus ni retour au premier plan pour le signaler. Une minuterie tombe
+  // juste après minuit, puis se réarme pour le suivant. La seconde de marge tient compte d'une
+  // minuterie qui sonnerait un rien trop tôt : `verifierLeJour` ne ferait alors rien, et plus rien
+  // ne la relancerait avant le lendemain.
+  useEffect(() => {
+    let minuterie: ReturnType<typeof setTimeout>;
+    const armer = () => {
+      minuterie = setTimeout(() => {
+        verifierLeJour();
+        armer();
+      }, msAvantDemain() + 1000);
+    };
+    armer();
+    return () => clearTimeout(minuterie);
   }, [verifierLeJour]);
 
   // Un autre onglet a écrit : l'afficher ici aussi. Les écritures relisent de toute façon le

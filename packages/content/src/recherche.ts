@@ -138,6 +138,18 @@ export function chercherRecettes(recettes: Recipe[], criteres: Criteres = {}): R
 }
 
 /** Y a-t-il au moins un critère actif ? Sert à proposer « tout effacer » et à expliquer un vide. */
+/**
+ * Les recettes gardées qui existent encore, dans l'ordre où elles ont été gardées.
+ *
+ * Le stockage garde des slugs, et une recette peut quitter le catalogue d'une version à l'autre.
+ * Compter ce qui est stocké faisait paraître « Mes recettes » chez qui n'avait gardé que celle-là,
+ * au-dessus d'une grille vide. Le slug n'est pas effacé pour autant : la recette peut revenir.
+ */
+export function favorisConnus(recettes: Recipe[], favoris: string[]): string[] {
+  const slugs = new Set(recettes.map((r) => r.slug));
+  return favoris.filter((slug) => slugs.has(slug));
+}
+
 export function aDesCriteres(criteres: Criteres): boolean {
   return Boolean(
     criteres.texte?.trim() ||

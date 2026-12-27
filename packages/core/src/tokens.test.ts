@@ -41,7 +41,25 @@ const COUPLES: Array<[keyof Palette, keyof Palette]> = [
   ['macroCarb', 'surface'],
 ];
 
+/** Une couleur `rgba()` posée sur un fond opaque : la couleur qu'on voit réellement. */
+function fondre(rgba: string, fond: string): string {
+  const [r, g, b, a] = (rgba.match(/[\d.]+/g) ?? []).map(Number);
+  const dessous = [1, 3, 5].map((i) => Number.parseInt(fond.slice(i, i + 2), 16));
+  return `#${[r, g, b]
+    .map((c, i) =>
+      Math.round(c * a + dessous[i] * (1 - a))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
 describe('contraste', () => {
+  test('une teinte translucide se fond dans son fond', () => {
+    expect(fondre('rgba(255, 255, 255, 0.5)', '#000000')).toBe('#808080');
+    expect(fondre('rgba(255, 209, 102, 1)', '#123456')).toBe('#ffd166');
+  });
+
   test('noir sur blanc vaut 21, une couleur sur elle-même vaut 1', () => {
     expect(contraste('#000000', '#ffffff')).toBeCloseTo(21, 5);
     expect(contraste('#3a3a3a', '#3a3a3a')).toBeCloseTo(1, 5);
@@ -62,6 +80,16 @@ for (const [nom, palette] of [
         expect(contraste(palette[texte], palette[fond])).toBeGreaterThanOrEqual(4.5);
       });
     }
+
+    test('l’encre de la teinte tient le seuil AA sur chaque fond où la teinte se pose', () => {
+      // `primaryTint` est translucide : ce qu'on lit, c'est l'encre sur la teinte **fondue** dans
+      // ce qu'il y a dessous. La carte « Au menu », le bouton « Garder » et les pastilles actives
+      // la posent sur les trois fonds.
+      for (const fond of ['bg', 'surface', 'surface2'] as const) {
+        const fondu = fondre(palette.primaryTint, palette[fond]);
+        expect(contraste(palette.primaryInk, fondu)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
 
     test('une jauge se distingue de son fond', () => {
       expect(contraste(palette.primaryInk, palette.gaugeTrack)).toBeGreaterThanOrEqual(3);

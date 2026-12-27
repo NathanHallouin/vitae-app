@@ -48,6 +48,18 @@ export function todayISO(now: Date = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/**
+ * Ce qu'il reste, en millisecondes, avant que `todayISO` ne change.
+ *
+ * Par le calendrier et non par « vingt-quatre heures moins l'heure » : le jour d'un changement
+ * d'heure en compte vingt-trois ou vingt-cinq. Sert à réveiller ce qui ne vaut que pour un jour —
+ * le menu — sur un écran resté ouvert, où rien d'autre ne signale que minuit est passé.
+ */
+export function msAvantDemain(now: Date = new Date()): number {
+  const demain = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return demain.getTime() - now.getTime();
+}
+
 /** Nombre de jours écoulés depuis un horodatage ISO ; `null` si l'horodatage est illisible. */
 export function daysSince(isoTimestamp: string, now: Date = new Date()): number | null {
   const then = new Date(isoTimestamp).getTime();

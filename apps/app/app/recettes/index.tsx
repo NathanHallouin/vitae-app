@@ -3,6 +3,7 @@ import {
   type Criteres,
   chercherRecettes,
   dureeTotale,
+  favorisConnus,
   getAllRecipes,
   nombreDePhotos,
 } from '@vitae/content';
@@ -86,15 +87,17 @@ export default function RecettesIndex() {
    *
    * « Mes recettes » est déduit et non rangé tel quel : oublier sa dernière recette gardée pendant
    * que la pastille est active la ferait disparaître en laissant la page vide, sans rien pour la
-   * décocher. Sans recette gardée, le critère ne vaut donc plus.
+   * décocher. Sans recette gardée, le critère ne vaut donc plus. Et ne comptent que celles qui
+   * existent encore (`favorisConnus`) : une recette retirée du catalogue reste dans le stockage.
    */
+  const gardees = useMemo(() => favorisConnus(toutes, favoris), [toutes, favoris]);
   const criteres = useMemo<Criteres>(
     () => ({
       ...saisis,
-      favoris,
-      seulementFavoris: Boolean(saisis.seulementFavoris) && favoris.length > 0,
+      favoris: gardees,
+      seulementFavoris: Boolean(saisis.seulementFavoris) && gardees.length > 0,
     }),
-    [saisis, favoris],
+    [saisis, gardees],
   );
 
   const recettes = useMemo(() => chercherRecettes(toutes, criteres), [toutes, criteres]);
@@ -155,7 +158,7 @@ export default function RecettesIndex() {
           onChange={setCriteres}
           resultats={recettes.length}
           total={toutes.length}
-          gardees={favoris.length}
+          gardees={gardees.length}
         />
 
         {recettes.length === 0 ? (

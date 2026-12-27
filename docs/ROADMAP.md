@@ -77,8 +77,9 @@ Ce que cela change au chemin critique : l'application est distribuable **avant**
 comptes développeur. Un lien suffit, et le site s'ajoute à l'écran d'accueil en plein écran.
 
 Ce qui reste : les soixante-deux recettes ne sont pas précachées — deux mégaoctets de HTML pour un
-catalogue qu'on ne parcourt pas forcément — elles se mettent en cache à la visite. Et les polices
-suivent la même règle, ce qui suffit puisqu'elles sont chargées dès la première page.
+catalogue qu'on ne parcourt pas forcément — elles se mettent en cache à la visite. La liste de
+courses, elle, est précachée : c'est la page qu'on ouvre entre deux rayons. Et les polices suivent
+la règle de la visite, ce qui suffit puisqu'elles sont chargées dès la première page.
 
 ### 7. Le poids des polices : fait
 

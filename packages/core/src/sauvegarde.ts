@@ -172,7 +172,7 @@ export function lireSauvegarde(texte: string): Lecture {
   return {
     ok: true,
     sauvegarde: { profil, pesees, lu, favoris },
-    message: resume(profil !== null, pesees.length),
+    message: resume(profil !== null, pesees.length, favoris?.length ?? 0),
   };
 }
 
@@ -193,10 +193,23 @@ function lireProfilDeSauvegarde(valeur: unknown): StoredProfile | null {
   return parseProfile(JSON.stringify(valeur));
 }
 
-function resume(avecProfil: boolean, nombreDePesees: number): string {
+/**
+ * Ce que le fichier va remettre, avant qu'on le confirme.
+ *
+ * Les recettes gardées y figurent quand le fichier en porte : elles remplaceront celles de
+ * l'appareil, et l'annoncer est le seul moment où l'on peut encore s'en aviser. Les notions lues
+ * n'y sont pas — les perdre ne coûte qu'une pastille.
+ */
+function resume(avecProfil: boolean, nombreDePesees: number, nombreDeFavoris: number): string {
   const morceaux: string[] = [];
   if (avecProfil) morceaux.push('votre profil');
   if (nombreDePesees === 1) morceaux.push('1 pesée');
   else if (nombreDePesees > 1) morceaux.push(`${nombreDePesees} pesées`);
-  return `Prêt à restaurer : ${morceaux.join(' et ')}.`;
+  if (nombreDeFavoris === 1) morceaux.push('1 recette gardée');
+  else if (nombreDeFavoris > 1) morceaux.push(`${nombreDeFavoris} recettes gardées`);
+  const liste =
+    morceaux.length > 1
+      ? `${morceaux.slice(0, -1).join(', ')} et ${morceaux[morceaux.length - 1]}`
+      : morceaux.join('');
+  return `Prêt à restaurer : ${liste}.`;
 }

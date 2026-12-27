@@ -300,7 +300,27 @@ interface Cumul {
   recettes: string[];
 }
 
-const collateur = new Intl.Collator('fr', { sensitivity: 'base' });
+/**
+ * L'ordre alphabétique, à la française quand le moteur sait le faire.
+ *
+ * `Intl.Collator` range « œufs » près d'« oignons » et ne sépare pas « Épinards » d'« échalote ».
+ * Il se construit au premier tri et non au chargement du module : c'est le seul constructeur
+ * `Intl` du métier, et s'il venait à manquer sur un moteur, mieux vaut une liste rangée à l'ordre
+ * des caractères qu'un écran qui ne s'ouvre pas — tout ce qui importe ce fichier tomberait avec.
+ */
+let classement: ((a: string, b: string) => number) | null = null;
+
+function comparer(a: string, b: string): number {
+  if (!classement) {
+    try {
+      const collateur = new Intl.Collator('fr', { sensitivity: 'base' });
+      classement = (x, y) => collateur.compare(x, y);
+    } catch {
+      classement = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+    }
+  }
+  return classement(a, b);
+}
 
 /**
  * Construit la liste de courses de plusieurs plats.
@@ -346,16 +366,12 @@ export function listeDeCourses(plats: PlatACuisiner[]): Liste {
   }
 
   const comptes = [...cumuls.values()]
-    .sort(
-      (a, b) =>
-        collateur.compare(a.sources[0].lue.nom, b.sources[0].lue.nom) ||
-        collateur.compare(a.cle, b.cle),
-    )
+    .sort((a, b) => comparer(a.sources[0].lue.nom, b.sources[0].lue.nom) || comparer(a.cle, b.cle))
     .map((c) => ({ cle: c.cle, texte: ecrire(c), recettes: c.recettes }));
 
   return {
     comptes,
-    divers: [...divers.values()].sort((a, b) => collateur.compare(a.texte, b.texte)),
+    divers: [...divers.values()].sort((a, b) => comparer(a.texte, b.texte)),
   };
 }
 
@@ -463,6 +479,27 @@ export function aCuisinerPourLeMenu(
   return [...parts].flatMap(([slug, part]) => {
     const recette = prevuePour(slug);
     return recette ? [{ slug, portions: portionsACuisiner(recette, part) }] : [];
+  });
+}
+
+/**
+ * Ce qu'il faut encore écrire sur la liste pour qu'elle couvre `voulus` — rien, si elle le fait.
+ *
+ * Deux endroits ajoutent, et ne demandent pas la même chose. La fiche règle un nombre de
+ * portions : la liste doit le dire exactement, et un écart ramène le bouton. Le menu demande que
+ * ses plats y soient **au moins** (`auMoins`) : un chili réglé pour six sur sa fiche, parce qu'on
+ * reçoit, couvre déjà les quatre du menu, et l'ajout du menu ne doit pas le ramener à quatre sans
+ * rien dire. C'est ce qu'il faisait.
+ */
+export function resteAMettre(
+  voulus: { slug: string; portions: number }[],
+  surLaListe: { slug: string; portions: number }[],
+  auMoins: boolean,
+): { slug: string; portions: number }[] {
+  return voulus.filter((voulu) => {
+    const present = surLaListe.find((p) => p.slug === voulu.slug);
+    if (!present) return true;
+    return auMoins ? present.portions < voulu.portions : present.portions !== voulu.portions;
   });
 }
 

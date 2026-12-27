@@ -9,6 +9,7 @@ import {
   phraseCollation,
   phraseManque,
   phrasesMenu,
+  repasSansRecette,
   TEXTES_MENU,
   totalDuMenu,
 } from '@vitae/core/menu';
@@ -92,7 +93,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
     meals.flatMap((meal) => (meal.retenu ? [meal.retenu] : [])),
     (slug) => getRecipe(slug)?.portions,
   );
-  const collation = phraseCollation(snackKcal(metrics));
+  const collation = phraseCollation(snackKcal(metrics), repasSansRecette(meals));
 
   const basculer = (key: Exclusion) => {
     setExcluded(excluded.includes(key) ? excluded.filter((e) => e !== key) : [...excluded, key]);
@@ -201,7 +202,12 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
           <Text className="font-sans mt-[2px] text-small leading-[20px] text-muted">
             {phrases.suite ?? collation}
           </Text>
-          <AjoutCourses className="mt-3" plats={aCuisiner} libelle={TEXTES_COURSES.ajouterMenu} />
+          <AjoutCourses
+            auMoins
+            className="mt-3"
+            plats={aCuisiner}
+            libelle={TEXTES_COURSES.ajouterMenu}
+          />
         </View>
       ) : null}
 

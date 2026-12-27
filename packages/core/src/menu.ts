@@ -263,9 +263,30 @@ export function introMenu(cible: number): string {
   return `Nos recettes, tirées chaque jour pour tomber près de vos ${kcal(cible)} kcal et de vos besoins en protéines, sans servir deux fois le même ingrédient dans la journée. «\u00a0Choisir\u00a0» met un plat à votre menu d’aujourd’hui\u00a0; «\u00a0Changer\u00a0» en propose un autre.`;
 }
 
-/** Ce que les trois repas laissent de côté, et pourquoi il n'y a pas de recette pour cela. */
-export function phraseCollation(reste: number): string {
-  return `Ces trois repas couvrent environ 90\u00a0% de votre journée. Il reste ${kcal(reste)} kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.`;
+/**
+ * Les repas pour lesquels il n'y a ni plat retenu ni proposition : les filtres n'y laissent rien.
+ *
+ * C'est l'envers de `TotalMenu.restants`, et la même lecture : un repas sans recette n'est ni
+ * « à choisir », ni couvert par ce que l'écran montre.
+ */
+export function repasSansRecette(repas: MealSuggestions[]): CleRepas[] {
+  return repas.filter((r) => !r.retenu && r.recipes.length === 0).map((r) => r.cle);
+}
+
+/**
+ * Ce que les trois repas laissent de côté, et pourquoi il n'y a pas de recette pour cela.
+ *
+ * `sansRecette` nomme les repas que les filtres ont vidés. « Ces trois repas » sous deux cartes
+ * pleines et une qui dit qu'aucune recette ne passe comptait un repas que l'écran ne propose pas :
+ * la phrase le rend alors à son lecteur — « avec votre petit-déjeuner ». Les 90 % restent vrais,
+ * ce sont ceux des trois budgets.
+ */
+export function phraseCollation(reste: number, sansRecette: CleRepas[] = []): string {
+  const aCote =
+    sansRecette.length > 0 && sansRecette.length < REPAS.length
+      ? `Avec ${enumerer(sansRecette.map((cle) => `votre ${nomDuRepas(cle)}`))}, ces repas couvrent`
+      : 'Ces trois repas couvrent';
+  return `${aCote} environ 90\u00a0% de votre journée. Il reste ${kcal(reste)} kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.`;
 }
 
 /**

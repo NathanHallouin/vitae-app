@@ -29,6 +29,7 @@ export {
   type Criteres,
   chercherRecettes,
   DUREES,
+  favorisConnus,
   MOMENTS,
   type Moment,
   TRIS,

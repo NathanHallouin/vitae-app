@@ -237,3 +237,25 @@ describe('nomDeFichier', () => {
     expect(nomDeFichier('2026-08-15')).toBe('metabolisme-de-base-2026-08-15.json');
   });
 });
+
+describe('ce que la restauration annonce', () => {
+  const message = (texte: string) => {
+    const relu = lireSauvegarde(texte);
+    return relu.message;
+  };
+
+  test('les recettes gardées du fichier sont dites, puisqu’elles remplaceront celles d’ici', () => {
+    expect(
+      message(construireSauvegarde(PROFIL, PESEES, '2026-12-27', [], [], ['chili', 'dahl'])),
+    ).toBe(`Prêt à restaurer : votre profil, ${PESEES.length} pesées et 2 recettes gardées.`);
+    expect(message(construireSauvegarde(PROFIL, [], '2026-12-27', [], [], ['chili']))).toBe(
+      'Prêt à restaurer : votre profil et 1 recette gardée.',
+    );
+  });
+
+  test('un fichier sans recette gardée n’en parle pas', () => {
+    expect(message(construireSauvegarde(PROFIL, [], '2026-12-27'))).toBe(
+      'Prêt à restaurer : votre profil.',
+    );
+  });
+});
