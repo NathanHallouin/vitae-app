@@ -78,11 +78,13 @@ const config = {
     /**
      * Ce que les modules embarqués déclarent d'office, et dont l'application ne se sert pas.
      *
-     * Il n'en reste que trois dans le manifeste assemblé. `INTERNET`, déclarée ici, pour ouvrir
-     * les recettes du site de cuisine. Puis `POST_NOTIFICATIONS` et `RECEIVE_BOOT_COMPLETED`, que
-     * `expo-notifications` apporte par son propre manifeste : la première est exigée par
-     * Android 13 et au-delà pour afficher un rappel, la seconde pour que les rappels survivent à
-     * un redémarrage du téléphone. Aucune n'est classée sensible par Google.
+     * Il n'en reste que trois dans le manifeste assemblé. `INTERNET`, qui servait à ouvrir
+     * une recette sur un site de cuisine et n'a plus d'usage depuis que toutes les propositions sont
+     * des recettes de l'application — la retirer reste à essayer sur un appareil. Puis
+     * `POST_NOTIFICATIONS` et `RECEIVE_BOOT_COMPLETED`, que `expo-notifications` apporte par son
+     * propre manifeste : la première est exigée par Android 13 et au-delà pour afficher un rappel,
+     * la seconde pour que les rappels survivent à un redémarrage du téléphone. Aucune n'est classée
+     * sensible par Google.
      *
      * Les autres se retirent, et ce n'est pas cosmétique : « Afficher par-dessus d'autres
      * applications » et l'accès au stockage sont des permissions sensibles qu'il faudrait
@@ -142,7 +144,6 @@ const config = {
     ],
     'expo-font',
     'expo-status-bar',
-    'expo-web-browser',
     // Le sélecteur de date natif de l'écran du profil. Le greffon est indispensable : sans lui, le
     // module n'est pas lié au projet natif et l'écran plante à l'ouverture du sélecteur.
     '@react-native-community/datetimepicker',

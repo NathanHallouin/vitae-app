@@ -12,6 +12,7 @@ kcal: 430
 proteines: 34
 contient:
   - viande
+  - poisson
 ingredients:
   - 250 g de blanc de poulet en lanières
   - 600 ml de bouillon de volaille

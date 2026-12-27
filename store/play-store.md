@@ -68,9 +68,8 @@ Il n'y a ni compte, ni serveur, ni base de données. Vos réponses sont enregist
 appareil et nulle part ailleurs. Aucun traceur, aucune publicité, aucune mesure d'audience. Le
 bouton « Tout effacer » supprime tout, immédiatement.
 
-L'application ne demande qu'une seule autorisation, l'accès à internet, et uniquement pour ouvrir
-une recette sur un site de cuisine quand vous en touchez une. Tout le reste fonctionne hors
-connexion.
+L'application fonctionne entièrement hors connexion, recettes comprises : elle n'envoie rien et ne
+va rien chercher sur internet.
 
 Ces chiffres sont une estimation, pas un avis médical. En cas de doute — grossesse, allaitement,
 maladie chronique, traitement en cours — parlez-en à un médecin ou à un diététicien. L'application
@@ -122,7 +121,7 @@ Trois figurent dans le manifeste assemblé :
 
 | Autorisation | Pourquoi |
 |---|---|
-| `INTERNET` | ouvrir une recette sur un site de cuisine, quand l'utilisateur en touche une |
+| `INTERNET` | plus aucun usage : elle servait à ouvrir une recette sur un site de cuisine, ce que l'application ne fait plus. Elle reste déclarée par le socle React Native ; la retirer demande un essai sur appareil |
 | `POST_NOTIFICATIONS` | afficher les rappels de mouvement (exigée par Android 13 et au-delà) |
 | `RECEIVE_BOOT_COMPLETED` | reprogrammer ces rappels après un redémarrage du téléphone |
 

@@ -1,10 +1,13 @@
 /**
  * Le catalogue de recettes couvre-t-il encore une journée entière ?
  *
- * Ce test ne porte pas sur le moteur de suggestions — celui-là est couvert dans `packages/core` —
- * mais sur le contenu publié. Il répond à une seule question, et c'est celle qui a motivé
- * l'écriture de neuf recettes supplémentaires : reste-t-il des propositions renvoyant vers un site
- * extérieur alors que l'application publie les siennes ?
+ * Ce test ne porte pas sur le moteur de suggestions — celui-là est couvert dans `packages/core`,
+ * sur un catalogue d'essai — mais sur le contenu publié. Il répond à une seule question : avec les
+ * recettes qu'on a, chaque profil et chaque filtre trouvent-ils de quoi remplir trois repas ?
+ *
+ * La question compte davantage depuis que plus rien ne comble. Le moteur complétait autrefois par
+ * des liens de recherche vers des sites de cuisine ; un trou dans le catalogue ne se voyait donc
+ * pas. Aujourd'hui il donne un repas sans proposition.
  *
  * Il vit ici parce que `packages/content` peut importer `@vitae/core`, l'inverse fermerait le
  * cycle. Il échouera le jour où l'on retirera une recette sans regarder ce que ça découvre.
@@ -15,7 +18,7 @@
 import { describe, expect, test } from 'bun:test';
 import { computeMetrics, type Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
-import { buildRecipeSuggestions, type Exclusion, RECIPES } from '@vitae/core/recipes';
+import { buildRecipeSuggestions, EXCLUSIONS, type Exclusion } from '@vitae/core/recipes';
 import { platsMaison } from './index';
 
 const MAISON = platsMaison();
@@ -45,10 +48,17 @@ function pourChaqueProfil(fn: (m: Metrics, goal: GoalKey, nom: string) => void) 
   }
 }
 
-function externes(m: Metrics, goal: GoalKey, excluded: Exclusion[] = []) {
-  return buildRecipeSuggestions(m, goal, { maison: MAISON, excluded })
-    .flatMap((meal) => meal.recipes)
-    .filter((r) => !r.slug);
+/** Les repas qui n'ont pas leurs deux propositions, en clair : « homme actif / … · Dîner (1) ». */
+function repasIncomplets(excluded: Exclusion[] = []): string[] {
+  const incomplets: string[] = [];
+  pourChaqueProfil((m, goal, nom) => {
+    for (const repas of buildRecipeSuggestions(m, goal, MAISON, { excluded })) {
+      if (repas.recipes.length < 2) {
+        incomplets.push(`${nom} · ${repas.name} (${repas.recipes.length})`);
+      }
+    }
+  });
+  return incomplets;
 }
 
 describe('couverture du catalogue', () => {
@@ -74,35 +84,43 @@ describe('couverture du catalogue', () => {
     expect(plat.size).toBeGreaterThanOrEqual(4);
   });
 
-  test('aucune proposition ne renvoie vers un site extérieur', () => {
-    pourChaqueProfil((m, goal, nom) => {
-      const dehors = externes(m, goal);
-      expect(`${nom} → ${dehors.map((r) => r.title).join(', ')}`).toBe(`${nom} → `);
-    });
+  test('sans filtre, chaque repas de chaque profil a ses deux propositions', () => {
+    expect(repasIncomplets()).toEqual([]);
   });
 
-  test('chaque filtre d’ingrédients reste couvert par nos seules recettes', () => {
-    const filtres: Exclusion[][] = [['poisson'], ['porc'], ['oeufs'], ['vegetarien']];
-    for (const excluded of filtres) {
-      pourChaqueProfil((m, goal, nom) => {
-        const dehors = externes(m, goal, excluded);
-        expect(`${excluded.join('+')} · ${nom} → ${dehors.length}`).toBe(
-          `${excluded.join('+')} · ${nom} → 0`,
-        );
-      });
+  test('sous chaque filtre d’ingrédients, chaque repas garde ses deux propositions', () => {
+    for (const { key } of EXCLUSIONS) {
+      expect(`${key} → ${repasIncomplets([key]).join(', ')}`).toBe(`${key} → `);
     }
   });
 
-  test('aucune recette ne double un plat du catalogue extérieur', () => {
+  test('végétarien et sans œufs, la journée reste complète', () => {
+    // La combinaison la plus étroite que le catalogue couvre en entier : c'est pour elle que les
+    // dernières recettes au soja ont été écrites.
+    expect(repasIncomplets(['poisson', 'porc', 'oeufs', 'vegetarien'])).toEqual([]);
+  });
+
+  test('sans laitages ni œufs, le petit-déjeuner n’a aucune proposition — et c’est su', () => {
     /**
-     * Le doublon est invisible à l'usage et coûteux : le même plat proposé deux fois, une fois en
-     * recette rédigée et une fois en lien de recherche. Quatre sont passés en écrivant les
-     * cinquante dernières recettes, parce que le test d'alors comparait à une liste figée de trois.
-     * Celui-ci lit le catalogue publié.
+     * Un trou assumé, consigné ici pour qu'il ne passe pas pour une couverture.
+     *
+     * Le catalogue compte quatre petits-déjeuners sans laitage, et tous reposent sur l'œuf. Qui
+     * coche les deux filtres voit donc, au petit-déjeuner, la phrase « Aucune de nos recettes ne
+     * passe vos filtres pour ce repas » — plus rien ne comble depuis que les liens vers les sites
+     * de cuisine sont partis.
+     *
+     * **Ce test doit être retourné** le jour où une recette comble le trou : il échouera alors, et
+     * c'est le signal pour exiger deux propositions ici comme ailleurs.
      */
-    const dehors = new Set(RECIPES.map((r) => r.title.toLowerCase()));
-    const doublons = MAISON.filter((r) => dehors.has(r.title.toLowerCase())).map((r) => r.title);
-    expect(doublons).toEqual([]);
+    const matin = MAISON.filter(
+      (r) => r.slot === 'matin' && !r.contient.includes('laitier') && !r.contient.includes('oeufs'),
+    );
+    expect(matin).toEqual([]);
+
+    // Le trou est bien celui-là, et lui seul : le déjeuner et le dîner restent servis.
+    const incomplets = repasIncomplets(['laitier', 'oeufs']);
+    expect(incomplets.length).toBeGreaterThan(0);
+    expect(incomplets.every((ligne) => ligne.includes('Petit-déjeuner'))).toBe(true);
   });
 
   test('les titres de nos recettes sont uniques', () => {

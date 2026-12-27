@@ -72,8 +72,8 @@ bouton « Tout effacer » supprime tout, immédiatement.
 Les rappels de mouvement, si vous les activez, sont des notifications locales : votre téléphone se
 les programme lui-même. Aucun serveur n'est prévenu, aucun identifiant d'appareil n'est créé.
 
-L'application fonctionne entièrement hors connexion. Elle n'ouvre le réseau que si vous touchez une
-suggestion de recette, qui renvoie vers un site de cuisine.
+L'application fonctionne entièrement hors connexion, recettes comprises : elle n'ouvre jamais le
+réseau.
 
 
 Ces chiffres sont une estimation, pas un avis médical. En cas de doute — grossesse, allaitement,

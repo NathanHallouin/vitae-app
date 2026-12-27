@@ -147,25 +147,25 @@ kcal en moins dans l'assiette = |écart| × (1 − part)
 
 ### Recettes proposées
 
-La page « Ce que je mange » ne fabrique plus de menu au gramme près : elle propose des plats à
-cuisiner. Une liste de portions pesées se lit bien mais ne se cuisine pas.
+La page « Manger » ne fabrique pas de menu au gramme près : elle propose des plats à cuisiner. Une
+liste de portions pesées se lit bien mais ne se cuisine pas.
 
-Le catalogue (`packages/core/src/recipes.ts`) tient en dur : l'app ne parle à aucun serveur et n'a pas de clé
-d'API. Chaque entrée porte un plat, ses kcal et protéines **pour une portion courante**, son
-`slot` (`matin` ou `plat`), sa `base` (ingrédient dominant, pour la variété) et ce qu'elle
-`contient` (pour les filtres). L'URL est **une recherche** sur Marmiton ou Femme Actuelle, pas une
-recette précise.
+Les plats sont les recettes de l'application, et elles seules (`packages/content/recettes/*.md`).
+Le moteur (`packages/core/src/recipes.ts`) ne les importe pas — `packages/content` dépend de lui —,
+il les reçoit de l'appelant sous une forme réduite : le `slug`, les kcal et les protéines **pour
+une portion**, le `slot` (`matin` ou `plat`), la `base` (ingrédient dominant, pour la variété) et ce
+que la recette `contient` (pour les filtres).
 
-Pourquoi une recherche plutôt qu'une URL de recette : Marmiton publie bien des valeurs
-nutritionnelles en JSON-LD, mais elles sont calculées automatiquement, absentes sur une partie des
-recettes et parfois très fausses — 19 g de protéines pour 427 g de poulet rôti, 6 g pour un curry
-de poulet. Caler un budget calorique là-dessus donnerait de mauvais conseils. Les deux URL de
-recherche répondent et ne sont pas interdites par leur `robots.txt` (seules les variantes paginées
-le sont chez Marmiton).
+Il a longtemps porté un second catalogue, soixante-seize plats renvoyant vers une **recherche** sur
+Marmiton ou Femme Actuelle — une recherche et non une recette précise, parce que les valeurs
+nutritionnelles publiées par ces sites sont calculées automatiquement et parfois très fausses
+(19 g de protéines pour 427 g de poulet rôti). Il comblait ce que l'application ne couvrait pas
+encore. Elle couvre désormais une journée entière pour chaque profil, et il a été retiré : quand
+des filtres ne laissent rien pour un repas, le repas sort sans proposition et l'écran le dit.
 
-Pour ajouter un plat : une ligne dans `CATALOGUE`, avec des ordres de grandeur plausibles pour une
-portion. L'URL et les ingrédients implicites (viande, poisson, œufs, laitier selon la `base`) sont
-dérivés automatiquement.
+Pour ajouter un plat : écrire la recette. Les ingrédients implicites (viande, poisson, œufs,
+laitier selon la `base`) sont dérivés automatiquement ; les autres se déclarent dans `contient`, et
+un test relit les ingrédients pour vérifier qu'aucun n'a été oublié.
 
 Sélection, dans `buildRecipeSuggestions()` :
 
@@ -173,16 +173,14 @@ Sélection, dans `buildRecipeSuggestions()` :
 |---|---|
 | Budget du repas | 25 % de l'apport visé au petit-déjeuner, 35 % au déjeuner, 30 % au dîner ; les 10 % restants sont la collation |
 | Filtres | `excluded` écarte les plats concernés ; « Végétarien » couvre aussi le poisson. Enregistré dans le profil |
-| Tri | densité protéique (`prot / kcal`) en sèche et recomposition, kcal par portion en prise de masse, proximité au budget en maintien |
-| Vivier | en déficit, tout ce qui tient 7 g de protéines pour 100 kcal ; sinon la moitié haute du classement. Jamais moins de 8 plats, quitte à descendre en qualité — un repas sans proposition serait pire |
+| Vivier | en déficit (sèche, recomposition), tout ce qui tient 7 g de protéines pour 100 kcal ; s'il en reste moins de 8, les 8 plus denses — un repas sans proposition serait pire qu'un repas moins dense. Hors déficit, tout ce qui passe les filtres : l'objectif agit par les portions |
 | Tirage | aléatoire dans le vivier, graine dérivée du profil : reproductible d'un rendu à l'autre, sinon le serveur et le client afficheraient deux plats différents |
-| Variété | deux plats par repas, jamais la même base dans un repas ; les bases sont suivies séparément pour le matin et pour les plats |
-| « Changer » | `offsets[slotKey]` avance d'un cran dans l'ordre tiré, pour ce créneau seul. Vit dans l'état du composant, pas dans le profil : c'est le geste d'une visite |
+| Variété | deux plats par repas, jamais la même base dans un repas ; les bases sont suivies séparément pour le matin et pour les plats. C'est une préférence : si rien d'autre ne reste, un plat de même base sort quand même |
+| « Changer » | `offsets[slotKey]` avance d'un cran dans l'ordre tiré, pour ce créneau seul, et fait le tour. Vit dans l'état du composant, pas dans le profil : c'est le geste d'une visite |
 | Portions | `budget / kcal` arrondi au demi, plafonné à 2 : au-delà, le manque est annoncé plutôt que couvert par une portion démesurée |
 
-Le titre est un lien `target="_blank" rel="noopener noreferrer"`, pas la carte entière : « changer »
-est un bouton, et un bouton dans un lien est du HTML invalide. La zone cliquable du titre est
-étendue à la carte par un `::after`, pour garder une cible confortable au doigt.
+La recette est un lien, « changer » un bouton posé à côté : un bouton dans un lien est du HTML
+invalide.
 
 Le mouvement est traité sur deux registres distincts, jamais additionnés dans une même liste.
 

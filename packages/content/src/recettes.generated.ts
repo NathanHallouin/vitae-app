@@ -2511,7 +2511,8 @@ export const RECETTES: Recipe[] = [
       "Coriandre, piment"
     ],
     "contient": [
-      "viande"
+      "viande",
+      "poisson"
     ],
     "etapes": [
       "Portez le bouillon à frémissement avec le gingembre en fines lamelles. Laissez infuser 5 minutes.",
@@ -2560,7 +2561,8 @@ export const RECETTES: Recipe[] = [
       "Sel, poivre, muscade"
     ],
     "contient": [
-      "viande"
+      "viande",
+      "laitier"
     ],
     "etapes": [
       "Faites cuire les brocolis 10 minutes à la vapeur, pas à l'eau : bouillis, ils se gorgent d'eau et la purée devient liquide.",

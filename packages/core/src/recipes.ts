@@ -1,13 +1,16 @@
 /**
- * Suggestions de plats, tirées au sort en face des repères de la journée.
+ * Les plats proposés en face des repères de la journée.
  *
- * Pourquoi des plats et un lien de recherche, plutôt qu'une liste d'URL de recettes précises :
- * Marmiton publie bien des valeurs nutritionnelles, mais elles sont calculées automatiquement,
- * absentes sur une partie des recettes et parfois très fausses — 19 g de protéines pour 427 g de
- * poulet rôti, 6 g pour un curry de poulet. Caler un budget calorique là-dessus donnerait de
- * mauvais conseils. Les valeurs ci-dessous sont donc des ordres de grandeur pour une portion
- * courante, contrôlés ici, et le lien renvoie vers la recherche du site : l'utilisateur y choisit
- * la version qui lui plaît parmi des centaines, au lieu de se voir imposer une recette unique.
+ * Ce module ne connaît que les recettes de l'application, et il ne les importe pas : elles lui sont
+ * passées par l'appelant. Il a longtemps porté son propre catalogue — soixante-seize plats renvoyant
+ * vers une recherche sur Marmiton ou Femme Actuelle, du temps où l'application n'avait pas de quoi
+ * remplir une journée. Elle l'a depuis, avec des valeurs contrôlées et un écran de cuisine ; les
+ * liens extérieurs ne sortaient plus pour aucun profil, et ils sont partis avec l'arbitrage qu'ils
+ * imposaient entre « maison » et « extérieur ».
+ *
+ * Ce que cela change pour qui lit ce fichier : une proposition est toujours une recette, désignée
+ * par son `slug`. Et quand les filtres ne laissent rien pour un repas, il n'y a plus de quoi
+ * combler — le repas sort vide, et l'écran le dit (`REPAS_SANS_RECETTE`).
  *
  * Le tirage est aléatoire mais reproductible : même profil, même proposition d'un rendu à l'autre
  * (sinon le serveur et le navigateur afficheraient deux choses différentes). Ce qui bouge, ce sont
@@ -46,12 +49,13 @@ export type Base = (typeof BASES)[number];
 export type Ingredient = 'viande' | 'poisson' | 'porc' | 'oeufs' | 'laitier';
 
 /** Filtres proposés à l'utilisateur. */
-export type Exclusion = 'poisson' | 'porc' | 'oeufs' | 'vegetarien';
+export type Exclusion = 'poisson' | 'porc' | 'oeufs' | 'laitier' | 'vegetarien';
 
 export const EXCLUSIONS: { key: Exclusion; label: string }[] = [
   { key: 'poisson', label: 'Sans poisson' },
   { key: 'porc', label: 'Sans porc' },
   { key: 'oeufs', label: 'Sans œufs' },
+  { key: 'laitier', label: 'Sans laitages' },
   { key: 'vegetarien', label: 'Végétarien' },
 ];
 
@@ -60,52 +64,28 @@ const ECARTE: Record<Exclusion, Ingredient[]> = {
   poisson: ['poisson'],
   porc: ['porc'],
   oeufs: ['oeufs'],
+  laitier: ['laitier'],
   vegetarien: ['viande', 'poisson', 'porc'],
 };
 
 /**
- * D'où vient une proposition.
+ * Un plat proposable : ce que le moteur a besoin de savoir d'une recette, et rien de plus.
  *
- * `Nos recettes` désigne le catalogue de l'application lui-même — des recettes rédigées, avec
- * leurs valeurs contrôlées et leur propre écran. Les deux autres sont des recherches sur un site
- * extérieur, et n'existent que pour combler ce que le catalogue maison ne couvre pas encore.
+ * Le titre, les étapes et les ingrédients restent dans `packages/content` ; ici ne comptent que les
+ * valeurs par portion, le moment de la journée et ce qui sert aux filtres.
  */
-export type Source = SourceExterne | 'Nos recettes';
-
-export type SourceExterne = 'Marmiton' | 'Femme Actuelle';
-
-const RECHERCHE: Record<SourceExterne, (query: string) => string> = {
-  // Les deux URL de recherche répondent et ne sont pas interdites par leur robots.txt (seules
-  // les variantes paginées le sont chez Marmiton).
-  Marmiton: (q) => `https://www.marmiton.org/recettes/recherche.aspx?aqt=${encodeURIComponent(q)}`,
-  'Femme Actuelle': (q) => `https://www.femmeactuelle.fr/recherche?q=${encodeURIComponent(q)}`,
-};
-
 export interface Recipe {
+  /** l'identifiant de la recette, et la fin de son adresse : `/recettes/<slug>` */
+  slug: string;
   title: string;
-  /** site vers lequel pointe la recherche, ou « Nos recettes » */
-  source: Source;
-  /**
-   * Une recherche sur un site extérieur, ou l'adresse interne de la recette.
-   *
-   * `slug` est ce qui départage les deux : renseigné, la proposition ouvre l'écran de recette de
-   * l'application ; absent, elle ouvre le navigateur.
-   */
-  url: string;
-  slug?: string;
-  /** kcal pour une portion courante */
+  /** kcal pour une portion */
   kcal: number;
-  /** protéines pour une portion courante, en g */
+  /** protéines pour une portion, en g */
   prot: number;
   slot: Slot;
   base: Base;
   contient: Ingredient[];
 }
-
-type Entree = Omit<Recipe, 'url' | 'contient' | 'slug' | 'source'> & {
-  source: SourceExterne;
-  contient?: Ingredient[];
-};
 
 /** Les viandes et le poisson découlent de la base : inutile de les répéter à chaque ligne. */
 const IMPLICITE: Partial<Record<Base, Ingredient[]>> = {
@@ -117,12 +97,7 @@ const IMPLICITE: Partial<Record<Base, Ingredient[]>> = {
   laitier: ['laitier'],
 };
 
-function complet(e: Entree): Recipe {
-  const contient = [...new Set([...(IMPLICITE[e.base] ?? []), ...(e.contient ?? [])])];
-  return { ...e, contient, url: RECHERCHE[e.source](e.title) };
-}
-
-/** Ce qu'une recette du catalogue maison doit fournir pour entrer dans les suggestions. */
+/** Ce qu'une recette du catalogue doit fournir pour entrer dans les suggestions. */
 export interface EntreeMaison {
   slug: string;
   title: string;
@@ -135,676 +110,41 @@ export interface EntreeMaison {
 }
 
 /**
- * Transforme une recette de l'application en candidate.
+ * Transforme une recette de l'application en plat proposable.
  *
- * Elle rejoint alors le même moteur que les propositions extérieures — même filtres, même
- * classement, même calcul de portions — mais avec deux différences qui comptent : ses valeurs sont
- * contrôlées et non estimées, et elle ouvre un écran de l'application au lieu d'un site tiers.
+ * Le seul travail est de compléter `contient` : une recette dont la base est le porc contient du
+ * porc et de la viande sans avoir à le redire dans son frontmatter.
  */
 export function platMaison(e: EntreeMaison): Recipe {
   const contient = [...new Set([...(IMPLICITE[e.base] ?? []), ...(e.contient ?? [])])];
-  return { ...e, contient, source: 'Nos recettes', url: `/recettes/${e.slug}` };
+  return { ...e, contient };
 }
 
-const CATALOGUE: Entree[] = [
-  // ─── Petit-déjeuner ────────────────────────────────────────────────────────
-  {
-    title: 'Œufs brouillés et pain complet',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 24,
-    slot: 'matin',
-    base: 'oeufs',
-  },
-  // Trois plats ont quitté ce catalogue — omelette aux champignons, curry de poulet aux légumes,
-  // dahl de lentilles corail : ils sont devenus des recettes de l'application, rédigées et aux
-  // valeurs contrôlées. Les garder ici les aurait proposés deux fois, dont une en simple lien de
-  // recherche. Un test le vérifie à chaque nouvelle recette publiée.
-  {
-    title: 'Œufs cocotte',
-    source: 'Femme Actuelle',
-    kcal: 290,
-    prot: 19,
-    slot: 'matin',
-    base: 'oeufs',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Œuf poché sur tartine d’avocat',
-    source: 'Marmiton',
-    kcal: 420,
-    prot: 18,
-    slot: 'matin',
-    base: 'oeufs',
-  },
-  {
-    title: 'Pain perdu',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 13,
-    slot: 'matin',
-    base: 'oeufs',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Crêpes protéinées',
-    source: 'Femme Actuelle',
-    kcal: 350,
-    prot: 22,
-    slot: 'matin',
-    base: 'oeufs',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Bowl cake au chocolat',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 20,
-    slot: 'matin',
-    base: 'oeufs',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Pancakes à la banane et à l’avoine',
-    source: 'Marmiton',
-    kcal: 400,
-    prot: 15,
-    slot: 'matin',
-    base: 'cereale',
-    contient: ['oeufs', 'laitier'],
-  },
-  {
-    title: 'Porridge aux flocons d’avoine et fruits rouges',
-    source: 'Marmiton',
-    kcal: 350,
-    prot: 12,
-    slot: 'matin',
-    base: 'cereale',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Granola maison',
-    source: 'Femme Actuelle',
-    kcal: 340,
-    prot: 9,
-    slot: 'matin',
-    base: 'cereale',
-  },
-  {
-    title: 'Fromage blanc, muesli et fruits',
-    source: 'Marmiton',
-    kcal: 330,
-    prot: 25,
-    slot: 'matin',
-    base: 'laitier',
-  },
-  {
-    title: 'Skyr, miel et amandes',
-    source: 'Femme Actuelle',
-    kcal: 300,
-    prot: 26,
-    slot: 'matin',
-    base: 'laitier',
-  },
-  {
-    title: 'Yaourt grec, compote et noix',
-    source: 'Femme Actuelle',
-    kcal: 340,
-    prot: 18,
-    slot: 'matin',
-    base: 'laitier',
-  },
-  { title: 'Riz au lait', source: 'Marmiton', kcal: 320, prot: 10, slot: 'matin', base: 'laitier' },
-  {
-    title: 'Tartines de fromage frais et saumon fumé',
-    source: 'Marmiton',
-    kcal: 350,
-    prot: 24,
-    slot: 'matin',
-    base: 'poisson',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Œufs au plat et jambon',
-    source: 'Marmiton',
-    kcal: 350,
-    prot: 26,
-    slot: 'matin',
-    base: 'porc',
-    contient: ['oeufs'],
-  },
-  {
-    title: 'Croque-monsieur léger',
-    source: 'Femme Actuelle',
-    kcal: 420,
-    prot: 24,
-    slot: 'matin',
-    base: 'porc',
-    contient: ['laitier'],
-  },
+/** Propositions par repas. Deux : de quoi choisir sans transformer l'écran en catalogue. */
+const PAR_REPAS = 2;
 
-  // ─── Volaille ──────────────────────────────────────────────────────────────
-  {
-    title: 'Poulet rôti et pommes de terre',
-    source: 'Marmiton',
-    kcal: 520,
-    prot: 42,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    title: 'Poulet au citron et aux olives',
-    source: 'Femme Actuelle',
-    kcal: 390,
-    prot: 36,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    title: 'Blanquette de dinde',
-    source: 'Marmiton',
-    kcal: 420,
-    prot: 33,
-    slot: 'plat',
-    base: 'volaille',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Émincé de dinde aux champignons',
-    source: 'Femme Actuelle',
-    kcal: 340,
-    prot: 32,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    title: 'Poulet tikka massala',
-    source: 'Marmiton',
-    kcal: 450,
-    prot: 35,
-    slot: 'plat',
-    base: 'volaille',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Wok de poulet aux nouilles et légumes',
-    source: 'Marmiton',
-    kcal: 480,
-    prot: 33,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    title: 'Poulet à la moutarde',
-    source: 'Femme Actuelle',
-    kcal: 400,
-    prot: 34,
-    slot: 'plat',
-    base: 'volaille',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Cuisses de poulet au four et ratatouille',
-    source: 'Marmiton',
-    kcal: 450,
-    prot: 36,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    title: 'Chili de dinde',
-    source: 'Femme Actuelle',
-    kcal: 400,
-    prot: 32,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    title: 'Tajine de poulet aux citrons confits',
-    source: 'Marmiton',
-    kcal: 430,
-    prot: 35,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    title: 'Poulet yassa',
-    source: 'Marmiton',
-    kcal: 460,
-    prot: 34,
-    slot: 'plat',
-    base: 'volaille',
-  },
-
-  // ─── Bœuf ──────────────────────────────────────────────────────────────────
-  {
-    title: 'Bœuf bourguignon',
-    source: 'Marmiton',
-    kcal: 480,
-    prot: 38,
-    slot: 'plat',
-    base: 'boeuf',
-  },
-  {
-    title: 'Steak haché, haricots verts et pommes de terre',
-    source: 'Femme Actuelle',
-    kcal: 470,
-    prot: 38,
-    slot: 'plat',
-    base: 'boeuf',
-  },
-  {
-    title: 'Lasagnes à la bolognaise',
-    source: 'Marmiton',
-    kcal: 550,
-    prot: 30,
-    slot: 'plat',
-    base: 'boeuf',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Bœuf aux oignons',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 33,
-    slot: 'plat',
-    base: 'boeuf',
-  },
-  {
-    title: 'Hachis parmentier',
-    source: 'Marmiton',
-    kcal: 520,
-    prot: 28,
-    slot: 'plat',
-    base: 'boeuf',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Tajine de bœuf aux pruneaux',
-    source: 'Femme Actuelle',
-    kcal: 490,
-    prot: 34,
-    slot: 'plat',
-    base: 'boeuf',
-  },
-  {
-    title: 'Boulettes de bœuf à la sauce tomate',
-    source: 'Marmiton',
-    kcal: 420,
-    prot: 30,
-    slot: 'plat',
-    base: 'boeuf',
-  },
-  { title: 'Bœuf carottes', source: 'Marmiton', kcal: 450, prot: 36, slot: 'plat', base: 'boeuf' },
-  {
-    title: 'Pot-au-feu',
-    source: 'Femme Actuelle',
-    kcal: 430,
-    prot: 35,
-    slot: 'plat',
-    base: 'boeuf',
-  },
-
-  // ─── Porc ──────────────────────────────────────────────────────────────────
-  {
-    title: 'Sauté de porc au caramel',
-    source: 'Marmiton',
-    kcal: 450,
-    prot: 32,
-    slot: 'plat',
-    base: 'porc',
-  },
-  {
-    title: 'Rôti de porc et purée maison',
-    source: 'Marmiton',
-    kcal: 500,
-    prot: 36,
-    slot: 'plat',
-    base: 'porc',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Endives au jambon',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 24,
-    slot: 'plat',
-    base: 'porc',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Petit salé aux lentilles',
-    source: 'Marmiton',
-    kcal: 520,
-    prot: 34,
-    slot: 'plat',
-    base: 'porc',
-  },
-  {
-    title: 'Quiche lorraine',
-    source: 'Marmiton',
-    kcal: 480,
-    prot: 20,
-    slot: 'plat',
-    base: 'porc',
-    contient: ['oeufs', 'laitier'],
-  },
-  {
-    title: 'Pâtes à la carbonara',
-    source: 'Marmiton',
-    kcal: 600,
-    prot: 25,
-    slot: 'plat',
-    base: 'porc',
-    contient: ['oeufs', 'laitier'],
-  },
-  {
-    title: 'Gratin de pâtes au jambon',
-    source: 'Femme Actuelle',
-    kcal: 520,
-    prot: 26,
-    slot: 'plat',
-    base: 'porc',
-    contient: ['laitier'],
-  },
-
-  // ─── Poisson et fruits de mer ──────────────────────────────────────────────
-  {
-    title: 'Pavé de saumon et riz basmati',
-    source: 'Marmiton',
-    kcal: 480,
-    prot: 38,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Cabillaud au four et légumes rôtis',
-    source: 'Marmiton',
-    kcal: 340,
-    prot: 34,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Papillote de poisson blanc',
-    source: 'Femme Actuelle',
-    kcal: 300,
-    prot: 32,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Pâtes au saumon et aux courgettes',
-    source: 'Marmiton',
-    kcal: 550,
-    prot: 35,
-    slot: 'plat',
-    base: 'poisson',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Thon à la provençale',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 36,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Gratin de poisson aux poireaux',
-    source: 'Femme Actuelle',
-    kcal: 420,
-    prot: 30,
-    slot: 'plat',
-    base: 'poisson',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Filet de colin, sauce au citron',
-    source: 'Marmiton',
-    kcal: 320,
-    prot: 33,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Moules marinières',
-    source: 'Marmiton',
-    kcal: 520,
-    prot: 30,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Crevettes sautées à l’ail',
-    source: 'Marmiton',
-    kcal: 300,
-    prot: 30,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Tarte au thon',
-    source: 'Femme Actuelle',
-    kcal: 430,
-    prot: 24,
-    slot: 'plat',
-    base: 'poisson',
-    contient: ['oeufs', 'laitier'],
-  },
-  {
-    title: 'Curry de crevettes au lait de coco',
-    source: 'Marmiton',
-    kcal: 420,
-    prot: 28,
-    slot: 'plat',
-    base: 'poisson',
-  },
-  {
-    title: 'Brandade de morue',
-    source: 'Marmiton',
-    kcal: 470,
-    prot: 29,
-    slot: 'plat',
-    base: 'poisson',
-    contient: ['laitier'],
-  },
-
-  // ─── Légumineuses et végétarien ────────────────────────────────────────────
-  {
-    title: 'Chili sin carne aux haricots rouges',
-    source: 'Marmiton',
-    kcal: 400,
-    prot: 20,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-  {
-    title: 'Curry de pois chiches',
-    source: 'Marmiton',
-    kcal: 400,
-    prot: 17,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-  {
-    title: 'Salade de lentilles et feta',
-    source: 'Femme Actuelle',
-    kcal: 380,
-    prot: 20,
-    slot: 'plat',
-    base: 'legumineuse',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Soupe de pois cassés',
-    source: 'Marmiton',
-    kcal: 320,
-    prot: 18,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-  {
-    title: 'Falafels et houmous',
-    source: 'Marmiton',
-    kcal: 450,
-    prot: 18,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-  {
-    title: 'Galettes de pois chiches',
-    source: 'Femme Actuelle',
-    kcal: 380,
-    prot: 17,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-  {
-    title: 'Tofu sauté aux légumes',
-    source: 'Marmiton',
-    kcal: 350,
-    prot: 22,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-  {
-    title: 'Chili de haricots noirs',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 19,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-  {
-    title: 'Soupe marocaine aux pois chiches',
-    source: 'Femme Actuelle',
-    kcal: 340,
-    prot: 16,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-
-  // ─── Céréales et légumes ───────────────────────────────────────────────────
-  {
-    title: 'Buddha bowl quinoa et légumes rôtis',
-    source: 'Marmiton',
-    kcal: 420,
-    prot: 16,
-    slot: 'plat',
-    base: 'cereale',
-  },
-  {
-    title: 'Risotto aux champignons',
-    source: 'Marmiton',
-    kcal: 480,
-    prot: 14,
-    slot: 'plat',
-    base: 'cereale',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Couscous végétarien',
-    source: 'Marmiton',
-    kcal: 450,
-    prot: 16,
-    slot: 'plat',
-    base: 'cereale',
-  },
-  {
-    title: 'Lasagnes aux légumes',
-    source: 'Femme Actuelle',
-    kcal: 450,
-    prot: 18,
-    slot: 'plat',
-    base: 'cereale',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Pâtes au pesto et tomates cerises',
-    source: 'Marmiton',
-    kcal: 520,
-    prot: 15,
-    slot: 'plat',
-    base: 'cereale',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Gratin de courgettes au chèvre',
-    source: 'Marmiton',
-    kcal: 350,
-    prot: 18,
-    slot: 'plat',
-    base: 'cereale',
-    contient: ['laitier'],
-  },
-  {
-    title: 'Poêlée de riz aux légumes et œufs',
-    source: 'Femme Actuelle',
-    kcal: 430,
-    prot: 19,
-    slot: 'plat',
-    base: 'cereale',
-    contient: ['oeufs'],
-  },
-  {
-    title: 'Tarte aux légumes et ricotta',
-    source: 'Marmiton',
-    kcal: 420,
-    prot: 16,
-    slot: 'plat',
-    base: 'cereale',
-    contient: ['oeufs', 'laitier'],
-  },
-
-  // ─── Œufs et laitiers, en plat ─────────────────────────────────────────────
-  {
-    title: 'Omelette aux pommes de terre',
-    source: 'Marmiton',
-    kcal: 400,
-    prot: 22,
-    slot: 'plat',
-    base: 'oeufs',
-  },
-  {
-    title: 'Œufs à la florentine',
-    source: 'Femme Actuelle',
-    kcal: 360,
-    prot: 21,
-    slot: 'plat',
-    base: 'oeufs',
-    contient: ['laitier'],
-  },
-  { title: 'Shakshuka', source: 'Marmiton', kcal: 340, prot: 20, slot: 'plat', base: 'oeufs' },
-  {
-    title: 'Gratin de chou-fleur au fromage',
-    source: 'Marmiton',
-    kcal: 380,
-    prot: 20,
-    slot: 'plat',
-    base: 'laitier',
-  },
-];
-
-export const RECIPES: Recipe[] = CATALOGUE.map(complet);
+/** L'identifiant d'un repas : ce qui se passe dans une adresse et s'enregistre, à l'inverse du libellé. */
+export type CleRepas = 'matin' | 'midi' | 'soir';
 
 /**
  * Répartition de la journée. Le compte s'arrête volontairement à 90 % : les 10 % restants sont la
  * collation, un fruit ou un yaourt, qu'il serait absurde de faire passer par une recette.
  */
-/** Propositions par repas. Deux : de quoi choisir sans transformer l'écran en catalogue. */
-const PAR_REPAS = 2;
-
-const MEALS: { name: string; share: number; slot: Slot }[] = [
-  { name: 'Petit-déjeuner', share: 0.25, slot: 'matin' },
-  { name: 'Déjeuner', share: 0.35, slot: 'plat' },
-  { name: 'Dîner', share: 0.3, slot: 'plat' },
+export const REPAS: readonly { cle: CleRepas; nom: string; part: number; slot: Slot }[] = [
+  { cle: 'matin', nom: 'Petit-déjeuner', part: 0.25, slot: 'matin' },
+  { cle: 'midi', nom: 'Déjeuner', part: 0.35, slot: 'plat' },
+  { cle: 'soir', nom: 'Dîner', part: 0.3, slot: 'plat' },
 ];
 
-const MEALS_SHARE = MEALS.reduce((sum, m) => sum + m.share, 0);
+const PART_DES_REPAS = REPAS.reduce((sum, r) => sum + r.part, 0);
+
+/** Ce que l'écran dit d'un repas pour lequel les filtres ne laissent aucune recette. */
+export const REPAS_SANS_RECETTE = 'Aucune de nos recettes ne passe vos filtres pour ce repas.';
 
 export interface Suggestion extends Recipe {
-  /** identifiant du créneau, pour demander un autre tirage à cette place précise */
+  /** le repas pour lequel le plat est proposé, et donc le budget sur lequel ses portions sont réglées */
+  repas: CleRepas;
+  /** identifiant du créneau (`midi-0`), pour demander un autre tirage à cette place précise */
   slotKey: string;
   /** nombre de portions pour atteindre le budget du repas, arrondi au demi */
   portions: number;
@@ -816,9 +156,11 @@ export interface Suggestion extends Recipe {
 }
 
 export interface MealSuggestions {
+  cle: CleRepas;
   name: string;
   /** budget calorique du repas */
   budget: number;
+  /** deux propositions au plus ; moins, voire aucune, quand les filtres réduisent trop le choix */
   recipes: Suggestion[];
 }
 
@@ -827,27 +169,6 @@ export interface RecipeOptions {
   excluded?: Exclusion[];
   /** nombre de « changer » demandés, par créneau */
   offsets?: Record<string, number>;
-  /**
-   * Les recettes de l'application, passées par l'appelant.
-   *
-   * Elles ne sont pas importées ici : `packages/content` compile les Markdown et dépend déjà de ce
-   * module pour son format. L'inverse fermerait le cycle. Elles passent donc par cette porte, ce
-   * qui a l'avantage de garder le moteur testable sans aucun contenu.
-   */
-  maison?: Recipe[];
-}
-
-/**
- * Priorité de tri, selon l'objectif.
- * En déficit, ce qui compte est la densité protéique : à budget calorique égal, la recette qui
- * apporte le plus de protéines est celle qui protège le mieux le muscle. En prise de masse, c'est
- * l'inverse : le problème est d'avaler assez, donc on remonte les plats les plus denses.
- */
-function score(recipe: Recipe, goal: GoalKey, budget: number): number {
-  if (goal === 'masse') return recipe.kcal;
-  if (goal === 'seche' || goal === 'recomp') return (recipe.prot / recipe.kcal) * 1000;
-  // Maintien : la recette dont la portion tombe le plus près du budget, sans redécoupage.
-  return -Math.abs(recipe.kcal - budget);
 }
 
 /**
@@ -865,11 +186,17 @@ function portionsFor(kcal: number, budget: number): number {
   return Math.min(MAX_PORTIONS, Math.max(0.5, raw));
 }
 
-function toSuggestion(recipe: Recipe, budget: number, slotKey: string): Suggestion {
+function toSuggestion(
+  recipe: Recipe,
+  budget: number,
+  repas: CleRepas,
+  slotKey: string,
+): Suggestion {
   const portions = portionsFor(recipe.kcal, budget);
   const totalKcal = Math.round(recipe.kcal * portions);
   return {
     ...recipe,
+    repas,
     slotKey,
     portions,
     totalKcal,
@@ -921,31 +248,6 @@ function graine(m: Metrics, goal: GoalKey): number {
   return hash(`${Math.round(m.target)}-${Math.round(m.poids)}-${goal}`);
 }
 
-/** Première proposition d'un repas : les recettes de l'application d'abord. */
-function maisonDAbord(list: Recipe[]): Recipe[] {
-  return [...list.filter((r) => r.slug), ...list.filter((r) => !r.slug)];
-}
-
-/**
- * Seconde proposition d'un repas, quand les recettes de l'application sont comptées.
- *
- * En tête, ce qui ne prend la place de personne : un plat extérieur dont l'ingrédient dominant
- * n'est réclamé par aucune recette maison encore à servir. La règle de variété interdisant deux
- * fois le même ingrédient dans la journée, un plat de lentilles pris ici condamnerait le dahl du
- * dîner.
- *
- * Viennent ensuite les recettes de l'application elles-mêmes, et en dernier seulement les plats
- * extérieurs qui bloqueraient l'une d'elles. L'ordre compte : à défaut de choix neutre, mieux vaut
- * servir une recette maison maintenant que la sacrifier pour un lien de recherche.
- *
- * C'est un ordre de préférence, pas un filtre : si rien d'autre ne convient, tout revient.
- */
-function maisonEnDernier(list: Recipe[], reservees: Set<Base>): Recipe[] {
-  const libres = list.filter((r) => !r.slug && !reservees.has(r.base));
-  const bloquants = list.filter((r) => !r.slug && reservees.has(r.base));
-  return [...libres, ...list.filter((r) => r.slug), ...bloquants];
-}
-
 /**
  * Le compte de résultats de l'index, en toutes lettres.
  *
@@ -990,135 +292,97 @@ const DENSITE_MIN = 0.07;
 /** Nombre de plats sous lequel on ne descend pas, même si la qualité doit en pâtir. */
 const VARIETE_MIN = 8;
 
+const densite = (r: Recipe): number => r.prot / r.kcal;
+
 /**
  * Dans quoi tirer au sort.
  *
  * En déficit, un plancher de densité protéique plutôt qu'une fraction du classement : la fraction
- * laissait passer des plats à 6,5 g pour 100 kcal dès que le catalogue s'allongeait. Si le
- * plancher ne laisse pas assez de choix — au petit-déjeuner, ou filtres à l'appui — on retombe sur
- * les mieux notés, parce qu'un repas sans proposition serait pire qu'un repas moins dense.
+ * laissait passer des plats à 6,5 g pour 100 kcal dès que le catalogue s'allongeait. Si le plancher
+ * ne laisse pas assez de choix — au petit-déjeuner, ou filtres à l'appui — on complète par les plus
+ * denses de ce qui reste, parce qu'un repas sans proposition serait pire qu'un repas moins dense.
+ *
+ * Hors déficit, tout ce qui passe les filtres. Une coupe gardait ici « la meilleure moitié du
+ * classement », les plus caloriques en prise de masse et les plus proches du budget en maintien ;
+ * elle triait le catalogue extérieur et ne s'appliquait déjà pas aux recettes de l'application,
+ * qu'elle écartait à tort chez qui vise 4 000 kcal alors que les portions s'ajustent et que ce qui
+ * manque est annoncé. Elle est partie avec lui : l'objectif agit par les portions, pas par le choix.
  */
 function tirage(candidats: Recipe[], goal: GoalKey): Recipe[] {
-  const dense = (r: Recipe) => r.prot / r.kcal >= DENSITE_MIN;
+  if (goal !== 'seche' && goal !== 'recomp') return candidats;
 
-  if (goal === 'seche' || goal === 'recomp') {
-    // Le plancher de densité est un garde-fou nutritionnel, pas une préférence de classement : il
-    // s'applique aux recettes de l'application comme aux autres. Les mettre en avant contre lui
-    // reviendrait à conseiller moins bien pour se citer soi-même.
-    const denses = candidats.filter(dense);
-    if (denses.length >= VARIETE_MIN) return denses;
-    return [
-      ...new Set([
-        ...candidats.filter((r) => r.slug && dense(r)),
-        ...candidats.slice(0, VARIETE_MIN),
-      ]),
-    ];
-  }
-
-  /**
-   * Hors déficit, la coupe garde la meilleure moitié du classement — les plus caloriques en prise
-   * de masse, les plus proches du budget en maintien. C'est une heuristique de variété, pas un
-   * garde-fou : une recette de l'application de 300 kcal s'y faisait écarter chez qui vise 4 000,
-   * alors que les portions s'ajustent et que ce qui manque est annoncé. Elles entrent donc dans le
-   * tirage quoi qu'il arrive, et c'est `maisonDAbord` qui les place ensuite en tête.
-   */
-  const retenus = candidats.slice(0, Math.max(VARIETE_MIN, Math.ceil(candidats.length / 2)));
-  return [...new Set([...candidats.filter((r) => r.slug), ...retenus])];
+  const denses = candidats.filter((r) => densite(r) >= DENSITE_MIN);
+  if (denses.length >= VARIETE_MIN) return denses;
+  // Le tri est stable : à densité égale, l'ordre du catalogue départage, et le tirage reste le même
+  // d'une machine à l'autre.
+  return [...candidats].sort((a, b) => densite(b) - densite(a)).slice(0, VARIETE_MIN);
 }
 
 /**
  * Deux plats par repas, jamais deux fois le même ingrédient dominant dans la journée.
  *
- * Le tirage n'est pas le simple sommet du classement : on retient tout ce qui convient à
+ * Le tirage n'est pas le simple sommet d'un classement : on retient tout ce qui convient à
  * l'objectif, puis on tire au hasard dedans. Sans ça, deux personnes au même objectif voient
  * éternellement les mêmes six plats.
+ *
+ * `plats` est le catalogue, passé par l'appelant : `packages/content` compile les Markdown et
+ * dépend déjà de ce module pour son format, l'importer ici fermerait le cycle. Cela garde aussi le
+ * moteur testable sans aucun contenu.
  */
 export function buildRecipeSuggestions(
   m: Metrics,
   goal: GoalKey,
+  plats: Recipe[],
   options: RecipeOptions = {},
 ): MealSuggestions[] {
   const excluded = options.excluded ?? [];
   const offsets = options.offsets ?? {};
-  const maison = options.maison ?? [];
   const base = graine(m, goal);
 
   // Les bases sont suivies par moment de la journée, pas globalement : un smoothie au petit
   // déjeuner n'a aucune raison d'interdire une salade de lentilles le soir.
   const usedBases: Record<Slot, Set<Base>> = { matin: new Set(), plat: new Set() };
-  const usedTitles = new Set<string>();
+  const usedSlugs = new Set<string>();
 
-  return MEALS.map((meal, rang) => {
-    const budget = Math.round(m.target * meal.share);
-    const seen = usedBases[meal.slot];
-    // Combien de places restent-elles, plus tard dans la journée, pour une recette de ce moment ?
-    const placesRestantes =
-      MEALS.slice(rang + 1).filter((autre) => autre.slot === meal.slot).length * PAR_REPAS;
-
-    const candidats = [...maison, ...RECIPES]
-      .filter((r) => r.slot === meal.slot && autorisee(r, excluded))
-      .sort((a, b) => score(b, goal, budget) - score(a, goal, budget));
-    const pool = tirage(candidats, goal);
+  return REPAS.map((repas) => {
+    const budget = Math.round(m.target * repas.part);
+    const seen = usedBases[repas.slot];
+    const pool = tirage(
+      plats.filter((r) => r.slot === repas.slot && autorisee(r, excluded)),
+      goal,
+    );
 
     const picked: Recipe[] = [];
     for (let i = 0; i < PAR_REPAS; i++) {
-      const slotKey = `${meal.name}-${i}`;
-      // Le tirage reste aléatoire, mais les recettes de l'application passent devant : à qualité
-      // nutritionnelle égale, une recette rédigée, aux valeurs contrôlées et qui s'ouvre dans
-      // l'application vaut mieux qu'une recherche sur un site tiers. Les propositions extérieures
-      // comblent ce que le catalogue maison ne couvre pas encore.
-      const melangee = melange(pool.length > 0 ? pool : candidats, base ^ hash(slotKey));
-      const enAttente = maison.filter((r) => r.slot === meal.slot && !usedTitles.has(r.title));
+      const libres = melange(pool, base ^ hash(`${repas.cle}-${i}`)).filter(
+        (r) => !usedSlugs.has(r.slug),
+      );
+      if (libres.length === 0) continue;
 
-      /**
-       * Réserver une recette maison pour plus tard, ou la servir tout de suite.
-       *
-       * On ne met de côté que ce qui est compté. Tant qu'il reste plus de recettes de
-       * l'application que de places pour les accueillir, en servir une maintenant n'en prive
-       * personne — et la réserver reviendrait à laisser un lien de recherche prendre sa place.
-       *
-       * La règle inverse a son utilité quand le catalogue maison est mince : avec deux recettes de
-       * plat pour quatre places, les deux se retrouvaient au déjeuner et le dîner n'en avait
-       * aucune.
-       */
-      const compte = enAttente.length > 0 && enAttente.length <= placesRestantes;
-      const ordre =
-        i === 0 || !compte
-          ? maisonDAbord(melangee)
-          : maisonEnDernier(melangee, new Set(enAttente.map((r) => r.base)));
-      let saut = offsets[slotKey] ?? 0;
+      // D'abord ce qui respecte la règle de variété, ensuite le reste : c'est un ordre de
+      // préférence et non un filtre, pour ne jamais rendre un repas incomplet quand les filtres
+      // réduisent fort le catalogue.
+      const varie = (r: Recipe) => !seen.has(r.base) && !picked.some((p) => p.base === r.base);
+      const ordre = [...libres.filter(varie), ...libres.filter((r) => !varie(r))];
 
-      // Deux passes : d'abord en respectant les ingrédients déjà servis, puis sans, pour ne
-      // jamais rendre un repas incomplet quand les filtres réduisent fort le catalogue.
-      const choisir = (strict: boolean) => {
-        for (const r of ordre) {
-          if (usedTitles.has(r.title)) continue;
-          if (strict && (seen.has(r.base) || picked.some((p) => p.base === r.base))) continue;
-          if (saut > 0) {
-            saut--;
-            continue;
-          }
-          return r;
-        }
-        return undefined;
-      };
-
-      const choisi = choisir(true) ?? choisir(false);
-      if (!choisi) continue;
+      // « Changer » avance d'un rang, et fait le tour : au bout de la liste il ramène au début
+      // plutôt que de vider le créneau, qui se retrouvait sans proposition après quelques pressions.
+      const choisi = ordre[(offsets[`${repas.cle}-${i}`] ?? 0) % ordre.length];
       picked.push(choisi);
-      usedTitles.add(choisi.title);
+      usedSlugs.add(choisi.slug);
       seen.add(choisi.base);
     }
 
     return {
-      name: meal.name,
+      cle: repas.cle,
+      name: repas.nom,
       budget,
-      recipes: picked.map((r, i) => toSuggestion(r, budget, `${meal.name}-${i}`)),
+      recipes: picked.map((r, i) => toSuggestion(r, budget, repas.cle, `${repas.cle}-${i}`)),
     };
   });
 }
 
 /** Ce que les trois repas laissent de côté, à combler par une collation. */
 export function snackKcal(m: Metrics): number {
-  return Math.round(m.target * (1 - MEALS_SHARE));
+  return Math.round(m.target * (1 - PART_DES_REPAS));
 }

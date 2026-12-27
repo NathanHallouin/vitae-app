@@ -53,15 +53,10 @@ export function getRecipeSlugs(): string[] {
 }
 
 /**
- * Les recettes de l'application, prêtes à être proposées sur l'écran « Ce que je mange ».
+ * Les recettes de l'application, prêtes à être proposées sur l'écran « Manger ».
  *
- * Sans cela, cet écran ne proposait que des recherches sur des sites extérieurs, alors même que
- * l'application publie ses propres recettes, rédigées, aux valeurs contrôlées et avec leur écran
- * de cuisine. Le même plat pouvait s'y trouver deux fois — une fois en lien de recherche, une fois
- * en recette maison.
- *
- * Le moteur les range devant les propositions extérieures, qui ne comblent plus que ce que ce
- * catalogue ne couvre pas encore.
+ * C'est tout le catalogue du moteur de suggestions : il n'en a pas d'autre, et il ne peut pas
+ * importer celui-ci — ce paquet dépend déjà de lui pour son format. L'appelant fait donc le pont.
  */
 export function platsMaison(): PlatSuggere[] {
   return RECETTES.map((r) =>

@@ -7,11 +7,11 @@ import {
   buildRecipeSuggestions,
   EXCLUSIONS,
   type Exclusion,
+  REPAS_SANS_RECETTE,
   type Suggestion,
   snackKcal,
 } from '@vitae/core/recipes';
-import { useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/ui/Icon';
@@ -27,15 +27,11 @@ import { usePalette } from '@/theme/palette';
  * Une liste d'aliments pesés au gramme près se lit bien mais ne se cuisine pas : personne n'ouvre
  * son frigo pour « 145 g de féculent complet cuit ».
  *
- * Les recettes de l'application passent en premier, et se distinguent à l'œil : ce sont des
- * recettes rédigées, aux valeurs contrôlées, qui ouvrent leur propre écran avec les quantités
- * ajustables et les étapes à cocher. Cet écran ne proposait auparavant que des recherches sur des
- * sites extérieurs, alors même que l'application publie ses propres recettes — trois d'entre elles
- * s'y trouvaient même deux fois, une fois en lien de recherche et une fois en recette maison.
- *
- * Les propositions extérieures restent, et restent des liens de recherche plutôt que des recettes
- * précises : les valeurs nutritionnelles publiées par ces sites sont calculées automatiquement et
- * parfois très fausses. Elles comblent ce que le catalogue maison ne couvre pas encore.
+ * Toutes les propositions sont des recettes de l'application : rédigées, aux valeurs contrôlées,
+ * avec leur écran de cuisine. Cette carte a longtemps complété par des recherches sur des sites
+ * extérieurs ; elles ne sortaient plus pour aucun profil et sont parties. Ce qu'il en reste à
+ * savoir : quand les filtres ne laissent rien pour un repas, plus rien ne comble, et la carte le
+ * dit en une phrase plutôt que de montrer un repas vide.
  *
  * Les décalages de « changer » vivent dans l'état du composant, pas dans le profil : c'est le
  * geste d'une visite, pas une préférence à retenir. Les filtres, eux, sont enregistrés.
@@ -45,8 +41,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
   const [offsets, setOffsets] = useState<Record<string, number>>({});
 
   const excluded = profile?.excluded ?? [];
-  // Les recettes de l'application passent devant ; les propositions extérieures comblent le reste.
-  const meals = buildRecipeSuggestions(metrics, goal, { excluded, offsets, maison: platsMaison() });
+  const meals = buildRecipeSuggestions(metrics, goal, platsMaison(), { excluded, offsets });
   const tips = eatingTips(metrics);
   const collation = snackKcal(metrics);
 
@@ -65,8 +60,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
       <Text className="font-sans mb-5 text-base leading-[22px] text-muted">
         Nos recettes, choisies pour tomber près de vos {kcal(metrics.target)} kcal et de vos besoins
         en protéines, sans jamais servir deux fois le même ingrédient dans la journée. Touchez-en
-        une pour l’ouvrir, ou « changer » pour une autre proposition. Si vos filtres réduisent trop
-        le choix, une recherche sur un site de cuisine vient compléter.
+        une pour l’ouvrir, ou « changer » pour une autre proposition.
       </Text>
 
       <View accessibilityLabel="Filtrer les ingrédients" className="mb-5 flex-row flex-wrap gap-2">
@@ -77,7 +71,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
               key={filtre.key}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: actif }}
-              accessibilityLabel={`Sans ${filtre.label.toLowerCase()}`}
+              accessibilityLabel={filtre.label}
               onPress={() => basculer(filtre.key)}
               className={cx(
                 'rounded-full border px-[14px] py-[6px]',
@@ -99,7 +93,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
 
       <View className="gap-[22px]">
         {meals.map((meal) => (
-          <View key={meal.name}>
+          <View key={meal.cle}>
             <View className="mb-[10px] flex-row items-baseline justify-between gap-2">
               <Text className="text-option font-sans-medium text-ink">{meal.name}</Text>
               <Text
@@ -110,15 +104,21 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
               </Text>
             </View>
 
-            <View className="gap-3">
-              {meal.recipes.map((recipe) => (
-                <RecipeLink
-                  key={recipe.slotKey}
-                  recipe={recipe}
-                  onChange={() => changer(recipe.slotKey)}
-                />
-              ))}
-            </View>
+            {meal.recipes.length === 0 ? (
+              <Text className="font-sans text-small leading-[20px] text-muted">
+                {REPAS_SANS_RECETTE}
+              </Text>
+            ) : (
+              <View className="gap-3">
+                {meal.recipes.map((recipe) => (
+                  <Proposition
+                    key={recipe.slotKey}
+                    recipe={recipe}
+                    onChange={() => changer(recipe.slotKey)}
+                  />
+                ))}
+              </View>
+            )}
           </View>
         ))}
       </View>
@@ -138,85 +138,61 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
 }
 
 /**
- * La carte entière ouvre la recette ; « changer » reste un contrôle distinct, posé au-dessus.
+ * Une proposition : la recette, qui est un lien, et « changer », qui est un bouton posé à côté.
  *
- * Le site devait ruser — un bouton dans un lien est du HTML invalide — et étendait la zone
- * cliquable par un pseudo-élément. Ici deux `Pressable` imbriqués suffisent : le plus intérieur
- * intercepte la pression, l'extérieur ne la voit pas.
- *
- * Deux destinations possibles, et la différence se voit. Une recette de l'application ouvre son
- * écran, avec ses quantités ajustables et ses étapes à cocher. Une proposition extérieure ouvre
- * une recherche dans un onglet in-app — l'utilisateur revient d'un geste, sans passer par le
- * sélecteur d'applications, ce qu'Apple comme Google considèrent comme le comportement attendu.
+ * À côté et non dedans. La carte entière ouvrait la recette et portait le bouton en son sein, deux
+ * `Pressable` imbriqués : sur le site, cela donnait un contrôle dans un lien, que le HTML interdit
+ * et qu'un lecteur d'écran annonce mal. Et le lien n'en était pas un — un `Pressable` qui appelle
+ * le routeur sort en `<div>`, sans adresse à copier ni clic milieu (voir `docs/pieges.md`).
  */
-function RecipeLink({ recipe, onChange }: { recipe: Suggestion; onChange: () => void }) {
+function Proposition({ recipe, onChange }: { recipe: Suggestion; onChange: () => void }) {
   const palette = usePalette();
-  const router = useRouter();
   const portions = `${fmtPortions(recipe.portions)} portion${recipe.portions > 1 ? 's' : ''}`;
-  const maison = Boolean(recipe.slug);
 
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={
-        maison
-          ? `${recipe.title} — ouvrir la recette`
-          : `${recipe.title} — chercher des recettes sur ${recipe.source}`
-      }
-      onPress={() =>
-        maison ? router.navigate(versRoute(recipe.url)) : WebBrowser.openBrowserAsync(recipe.url)
-      }
-      className={cx(
-        'gap-[6px] rounded-control border p-[14px] active:border-primary-ink active:bg-surface2',
-        // Une recette de l'application se distingue d'un simple lien : c'est du contenu rédigé,
-        // aux valeurs contrôlées, pas une recherche dont le résultat reste à choisir.
-        maison ? 'border-primary-ink bg-primary-tint' : 'border-line',
-      )}
-    >
-      <View className="flex-row items-start gap-2">
-        <Text className="flex-1 text-base font-sans-medium leading-[20px] text-primary-ink">
-          {recipe.title}
-        </Text>
-        <View className="mt-[2px] flex-none">
-          <Icon
-            name={maison ? 'coche' : 'lienExterne'}
-            size={15}
-            color={maison ? palette.primaryInk : palette.muted2}
-          />
-        </View>
-      </View>
+    <View className="gap-[10px] rounded-control border border-line p-[14px]">
+      <Link href={versRoute(`/recettes/${recipe.slug}`)} asChild>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${recipe.title} — ouvrir la recette`}
+          className="gap-[6px] active:opacity-70"
+        >
+          <Text className="text-base font-sans-medium leading-[20px] text-primary-ink">
+            {recipe.title}
+          </Text>
 
-      <Text className={cx('font-sans text-caption', maison ? 'text-primary-ink' : 'text-muted2')}>
-        {maison ? 'Recette de l’application' : recipe.source}
-      </Text>
+          <Text
+            style={{ fontVariant: ['tabular-nums'] }}
+            className="font-sans text-small text-muted"
+          >
+            environ {kcal(recipe.kcal)} kcal · {recipe.prot} g de protéines par portion
+          </Text>
 
-      <Text style={{ fontVariant: ['tabular-nums'] }} className="font-sans text-small text-muted">
-        environ {kcal(recipe.kcal)} kcal · {recipe.prot} g de protéines par portion
-      </Text>
+          {recipe.portions !== 1 ? (
+            <Text className="font-sans text-caption text-muted2">
+              Comptez {portions} pour ce repas, soit {kcal(recipe.totalKcal)} kcal et{' '}
+              {recipe.totalProt} g de protéines.
+            </Text>
+          ) : null}
 
-      {recipe.portions !== 1 ? (
-        <Text className="font-sans text-caption text-muted2">
-          Comptez {portions} pour ce repas, soit {kcal(recipe.totalKcal)} kcal et {recipe.totalProt}{' '}
-          g de protéines.
-        </Text>
-      ) : null}
-
-      {recipe.missingKcal > 0 ? (
-        <Text className="font-sans text-caption text-muted2">
-          Il manquera {kcal(recipe.missingKcal)} kcal pour le repère de ce repas : ajoutez du pain,
-          du riz ou un laitage plutôt qu’une portion de plus.
-        </Text>
-      ) : null}
+          {recipe.missingKcal > 0 ? (
+            <Text className="font-sans text-caption text-muted2">
+              Il manquera {kcal(recipe.missingKcal)} kcal pour le repère de ce repas : ajoutez du
+              pain, du riz ou un laitage plutôt qu’une portion de plus.
+            </Text>
+          ) : null}
+        </Pressable>
+      </Link>
 
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Proposer un autre plat à la place de « ${recipe.title} »`}
         onPress={onChange}
-        className="mt-1 flex-row items-center gap-[6px] self-start rounded-full border border-line bg-surface px-[10px] py-[5px] active:border-primary-ink"
+        className="flex-row items-center gap-[6px] self-start rounded-full border border-line bg-surface px-[10px] py-[5px] active:border-primary-ink"
       >
         <Icon name="rotation" size={13} color={palette.muted} />
         <Text className="text-caption font-sans-medium text-muted">Changer</Text>
       </Pressable>
-    </Pressable>
+    </View>
   );
 }

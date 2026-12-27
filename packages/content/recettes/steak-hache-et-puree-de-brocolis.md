@@ -12,6 +12,7 @@ kcal: 450
 proteines: 40
 contient:
   - viande
+  - laitier
 ingredients:
   - 2 steaks hachés à 5 % de 150 g
   - 600 g de brocolis

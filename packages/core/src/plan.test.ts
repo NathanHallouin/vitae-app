@@ -13,14 +13,7 @@ import {
   rateAssessment,
 } from './calc';
 import type { GoalKey } from './constants';
-import {
-  buildRecipeSuggestions,
-  EXCLUSIONS,
-  MAX_PORTIONS,
-  platMaison,
-  RECIPES,
-  snackKcal,
-} from './recipes';
+import { buildRecipeSuggestions, EXCLUSIONS, MAX_PORTIONS, platMaison, snackKcal } from './recipes';
 import { buildWeek } from './training';
 
 /** Éventail de profils : léger / lourd, sédentaire / très actif, les quatre objectifs. */
@@ -129,153 +122,171 @@ describe('macronutriments', () => {
 });
 
 /**
- * Trois recettes fictives, recopiées ici plutôt qu'importées.
+ * Un catalogue d'essai, écrit ici plutôt qu'importé.
  *
  * `packages/content` dépend de ce module ; l'importer en retour fermerait le cycle. Et ces tests
  * portent sur le moteur, pas sur le contenu : ils doivent rester vrais quel que soit le catalogue
  * publié, et ne doivent surtout pas servir à vérifier quoi que ce soit sur les recettes réelles —
  * une assertion sur les doublons a vécu ici, et n'en voyait que trois sur soixante-deux.
  *
+ * Seize plats et non trois : le plancher de densité protéique ne mord que s'il reste au moins huit
+ * plats denses pour un moment de la journée. En dessous, le moteur complète par les mieux classés
+ * — c'est sa règle — et un catalogue trop court ne montrerait jamais le plancher à l'œuvre.
+ *
  * Ce qui porte sur le catalogue publié est dans `packages/content/src/suggestions.test.ts`.
  */
-const MAISON = [
-  {
-    slug: 'omelette-aux-champignons',
-    title: 'Omelette aux champignons',
-    kcal: 300,
-    prot: 22,
-    slot: 'matin',
-    base: 'oeufs',
-  },
-  {
-    slug: 'curry-de-poulet-aux-legumes',
-    title: 'Curry de poulet aux légumes',
-    kcal: 400,
-    prot: 34,
-    slot: 'plat',
-    base: 'volaille',
-  },
-  {
-    slug: 'dahl-de-lentilles-corail',
-    title: 'Dahl de lentilles corail',
-    kcal: 380,
-    prot: 18,
-    slot: 'plat',
-    base: 'legumineuse',
-  },
-].map((r) => platMaison({ ...r, slot: r.slot as 'matin' | 'plat', base: r.base as 'oeufs' }));
+const essai = (
+  slug: string,
+  kcal: number,
+  prot: number,
+  slot: 'matin' | 'plat',
+  base: Parameters<typeof platMaison>[0]['base'],
+) => platMaison({ slug, title: `Plat ${slug}`, kcal, prot, slot, base });
+
+/** Les deux plats sous le plancher de 7 g de protéines pour 100 kcal. */
+const PEU_DENSES = ['dahl', 'risotto'];
+
+const ESSAI = [
+  essai('omelette', 300, 22, 'matin', 'oeufs'),
+  essai('skyr', 320, 28, 'matin', 'laitier'),
+  essai('porridge', 410, 30, 'matin', 'cereale'),
+  essai('pancakes', 380, 15, 'matin', 'cereale'),
+  essai('curry', 400, 34, 'plat', 'volaille'),
+  essai('dinde', 360, 33, 'plat', 'volaille'),
+  essai('chili', 460, 35, 'plat', 'boeuf'),
+  essai('boulettes', 420, 31, 'plat', 'boeuf'),
+  essai('saumon', 480, 38, 'plat', 'poisson'),
+  essai('cabillaud', 340, 34, 'plat', 'poisson'),
+  essai('porc', 450, 33, 'plat', 'porc'),
+  essai('tofu', 350, 26, 'plat', 'soja'),
+  essai('tempeh', 430, 31, 'plat', 'soja'),
+  essai('frittata', 380, 27, 'plat', 'oeufs'),
+  essai('dahl', 380, 18, 'plat', 'legumineuse'),
+  essai('risotto', 480, 14, 'plat', 'cereale'),
+];
+
+const slugsDe = (repas: ReturnType<typeof buildRecipeSuggestions>) =>
+  repas.flatMap((r) => r.recipes.map((x) => x.slug));
 
 describe('recettes proposées', () => {
   test('chaque repas propose deux recettes, sans jamais répéter la même', () => {
     forEachProfile((m, _d, _s, goal, nom) => {
-      const meals = buildRecipeSuggestions(m, goal);
+      const meals = buildRecipeSuggestions(m, goal, ESSAI);
       expect(meals).toHaveLength(3);
-      const urls = meals.flatMap((meal) => meal.recipes.map((r) => r.url));
-      expect(urls).toHaveLength(6);
-      expect(new Set(urls).size).toBe(6);
-      expect(nom).toBeTruthy();
+      const slugs = slugsDe(meals);
+      expect(`${nom} → ${slugs.length}`).toBe(`${nom} → 6`);
+      expect(new Set(slugs).size).toBe(6);
     });
+  });
+
+  test('chaque repas porte sa clé, et chaque proposition celle de son repas', () => {
+    const repas = buildRecipeSuggestions(
+      metricsFor(PROFILS[2], 1, 2, 'maintien'),
+      'maintien',
+      ESSAI,
+    );
+    expect(repas.map((r) => r.cle)).toEqual(['matin', 'midi', 'soir']);
+    expect(repas.map((r) => r.name)).toEqual(['Petit-déjeuner', 'Déjeuner', 'Dîner']);
+    for (const r of repas) {
+      expect(r.recipes.map((x) => x.repas)).toEqual([r.cle, r.cle]);
+      expect(r.recipes.map((x) => x.slotKey)).toEqual([`${r.cle}-0`, `${r.cle}-1`]);
+    }
   });
 
   test('les deux recettes d’un même repas ne reposent jamais sur le même ingrédient', () => {
     forEachProfile((m, _d, _s, goal, nom) => {
-      for (const meal of buildRecipeSuggestions(m, goal)) {
+      for (const meal of buildRecipeSuggestions(m, goal, ESSAI)) {
         const bases = meal.recipes.map((r) => r.base);
-        expect(new Set(bases).size).toBe(bases.length);
-        expect(nom).toBeTruthy();
+        expect(`${nom} → ${new Set(bases).size}`).toBe(`${nom} → ${bases.length}`);
       }
     });
   });
 
   test('les plats de midi et du soir se répartissent sur quatre ingrédients distincts', () => {
     forEachProfile((m, _d, _s, goal) => {
-      const bases = buildRecipeSuggestions(m, goal)
-        .filter((meal) => meal.name !== 'Petit-déjeuner')
+      const bases = buildRecipeSuggestions(m, goal, ESSAI)
+        .filter((meal) => meal.cle !== 'matin')
         .flatMap((meal) => meal.recipes.map((r) => r.base));
       expect(new Set(bases).size).toBe(4);
     });
   });
 
-  test('une recette de l’application est toujours la première proposition de son repas', () => {
-    forEachProfile((m, _d, _s, goal, nom) => {
-      const proposes = buildRecipeSuggestions(m, goal, { maison: MAISON }).flatMap(
-        (meal) => meal.recipes,
-      );
-      const maison = proposes.filter((r) => r.slug);
-
-      expect(maison.length).toBeGreaterThan(0);
-      // Jamais reléguée en seconde proposition, quel que soit le profil.
-      for (const r of maison) expect(r.slotKey.endsWith('-0')).toBe(true);
-      expect(nom).toBeTruthy();
-    });
-  });
-
-  test('hors déficit, les trois recettes de l’application sont proposées', () => {
-    forEachProfile((m, _d, _s, goal) => {
-      if (goal === 'seche' || goal === 'recomp') return;
-      const slugs = buildRecipeSuggestions(m, goal, { maison: MAISON })
-        .flatMap((meal) => meal.recipes)
-        .filter((r) => r.slug)
-        .map((r) => r.slug);
-      expect(new Set(slugs).size).toBe(MAISON.length);
-    });
-  });
-
-  test('en déficit, le plancher de densité protéique s’applique aussi à nos recettes', () => {
-    // Le dahl tombe à 4,7 g de protéines pour 100 kcal, sous le plancher de 7. Le faire passer
-    // devant parce qu'il est « maison » reviendrait à conseiller moins bien pour se citer soi-même :
-    // la priorité joue à l'intérieur de ce qui convient à l'objectif, jamais contre.
+  test('en déficit, aucun plat sous le plancher de densité protéique n’est proposé', () => {
+    // Le dahl tombe à 4,7 g de protéines pour 100 kcal, sous le plancher de 7. En déficit, il
+    // remplirait l'assiette sans protéger le muscle : il ne sort pas, même à force de « changer ».
     forEachProfile((m, _d, _s, goal) => {
       if (goal !== 'seche' && goal !== 'recomp') return;
-      const slugs = buildRecipeSuggestions(m, goal, { maison: MAISON })
-        .flatMap((meal) => meal.recipes)
-        .filter((r) => r.slug)
-        .map((r) => r.slug);
-      expect(slugs).toContain('omelette-aux-champignons');
-      expect(slugs).toContain('curry-de-poulet-aux-legumes');
-      expect(slugs).not.toContain('dahl-de-lentilles-corail');
-    });
-  });
-
-  test('une recette de l’application ouvre l’application, pas un site tiers', () => {
-    forEachProfile((m, _d, _s, goal) => {
-      for (const meal of buildRecipeSuggestions(m, goal, { maison: MAISON })) {
-        for (const r of meal.recipes) {
-          if (r.slug) {
-            expect(r.url).toBe(`/recettes/${r.slug}`);
-            expect(r.source).toBe('Nos recettes');
-          } else {
-            expect(r.url.startsWith('https://')).toBe(true);
-          }
-        }
+      for (let saut = 0; saut < 12; saut++) {
+        const slugs = slugsDe(
+          buildRecipeSuggestions(m, goal, ESSAI, { offsets: { 'midi-0': saut, 'soir-1': saut } }),
+        );
+        for (const peuDense of PEU_DENSES) expect(slugs).not.toContain(peuDense);
       }
     });
   });
 
-  test('les filtres d’ingrédients s’appliquent aussi aux recettes de l’application', () => {
-    forEachProfile((m, _d, _s, goal) => {
-      const proposes = buildRecipeSuggestions(m, goal, {
-        maison: MAISON,
-        excluded: ['oeufs', 'vegetarien'],
-      }).flatMap((meal) => meal.recipes);
-
-      // L'omelette est écartée par « sans œufs », le curry par « végétarien » : reste le dahl.
-      const slugs = proposes.filter((r) => r.slug).map((r) => r.slug);
-      expect(slugs).toEqual(['dahl-de-lentilles-corail']);
-    });
+  test('en déficit, quand trop peu de plats tiennent le plancher, les mieux classés complètent', () => {
+    // Un repas sans proposition serait pire qu'un repas moins dense.
+    const m = metricsFor(PROFILS[2], 1, 2, 'seche');
+    const court = ESSAI.filter((r) => r.slot === 'matin' || PEU_DENSES.includes(r.slug));
+    const repas = buildRecipeSuggestions(m, 'seche', court);
+    expect(repas[1].recipes.length + repas[2].recipes.length).toBe(2);
   });
 
-  test('sans catalogue maison, les propositions restent celles d’avant', () => {
-    forEachProfile((m, _d, _s, goal) => {
-      const proposes = buildRecipeSuggestions(m, goal).flatMap((meal) => meal.recipes);
-      expect(proposes.every((r) => !r.slug)).toBe(true);
-      expect(proposes).toHaveLength(6);
-    });
+  test('hors déficit, toute recette qui passe les filtres est proposable', () => {
+    for (const goal of ['masse', 'maintien'] as const) {
+      const m = metricsFor(PROFILS[2], 1, 2, goal);
+      const vus = new Set<string>();
+      for (let saut = 0; saut < ESSAI.length; saut++) {
+        const repas = buildRecipeSuggestions(m, goal, ESSAI, {
+          offsets: { 'matin-0': saut, 'midi-0': saut },
+        });
+        for (const slug of slugsDe(repas)) vus.add(slug);
+      }
+      expect([...vus].sort()).toEqual(ESSAI.map((r) => r.slug).sort());
+    }
+  });
+
+  test('les filtres d’ingrédients écartent vraiment l’ingrédient, à chaque repas', () => {
+    const m = metricsFor(PROFILS[2], 1, 2, 'seche');
+    for (const { key } of EXCLUSIONS) {
+      for (const meal of buildRecipeSuggestions(m, 'seche', ESSAI, { excluded: [key] })) {
+        expect(meal.recipes.length).toBeGreaterThan(0);
+        for (const r of meal.recipes) {
+          if (key === 'vegetarien') {
+            expect(r.contient).not.toContain('viande');
+            expect(r.contient).not.toContain('poisson');
+          } else {
+            expect(r.contient).not.toContain(key);
+          }
+        }
+      }
+    }
+  });
+
+  test('un repas sans candidat rend une liste vide, pas une exception', () => {
+    const m = metricsFor(PROFILS[2], 1, 2, 'maintien');
+    const repas = buildRecipeSuggestions(
+      m,
+      'maintien',
+      ESSAI.filter((r) => r.slot === 'plat'),
+    );
+    expect(repas[0].recipes).toEqual([]);
+    expect(repas[0].budget).toBeGreaterThan(0);
+    expect(repas[1].recipes).toHaveLength(2);
+  });
+
+  test('sans aucune recette, trois repas vides', () => {
+    const m = metricsFor(PROFILS[2], 1, 2, 'seche');
+    expect(buildRecipeSuggestions(m, 'seche', []).map((r) => r.recipes)).toEqual([[], [], []]);
   });
 
   test('les budgets des repas couvrent 90 % de l’apport visé', () => {
     forEachProfile((m, _d, _s, goal) => {
-      const total = buildRecipeSuggestions(m, goal).reduce((sum, meal) => sum + meal.budget, 0);
+      const total = buildRecipeSuggestions(m, goal, ESSAI).reduce(
+        (sum, meal) => sum + meal.budget,
+        0,
+      );
       // Somme des parts (25 + 35 + 30 %), aux arrondis près.
       expect(Math.abs(total - m.target * 0.9)).toBeLessThanOrEqual(3);
       expect(snackKcal(m)).toBeGreaterThan(0);
@@ -284,7 +295,7 @@ describe('recettes proposées', () => {
 
   test('les portions rapprochent chaque recette du budget de son repas', () => {
     forEachProfile((m, _d, _s, goal) => {
-      for (const meal of buildRecipeSuggestions(m, goal)) {
+      for (const meal of buildRecipeSuggestions(m, goal, ESSAI)) {
         for (const recipe of meal.recipes) {
           expect(recipe.portions).toBeGreaterThanOrEqual(0.5);
           expect(recipe.portions).toBeLessThanOrEqual(MAX_PORTIONS);
@@ -300,118 +311,66 @@ describe('recettes proposées', () => {
     });
   });
 
-  test('en déficit, les recettes retenues sont les plus denses en protéines', () => {
-    const m = metricsFor(PROFILS[2], 1, 2, 'seche');
-    const plats = buildRecipeSuggestions(m, 'seche')
-      .filter((meal) => meal.name !== 'Petit-déjeuner')
-      .flatMap((meal) => meal.recipes);
-    for (const recipe of plats) {
-      expect(recipe.prot / recipe.kcal).toBeGreaterThan(0.07);
-    }
-  });
-
-  test('en prise de masse, les recettes retenues sont les plus caloriques', () => {
-    const m = metricsFor(PROFILS[2], 1, 2, 'masse');
-    const plats = buildRecipeSuggestions(m, 'masse')
-      .filter((meal) => meal.name !== 'Petit-déjeuner')
-      .flatMap((meal) => meal.recipes);
-    for (const recipe of plats) {
-      expect(recipe.kcal).toBeGreaterThanOrEqual(350);
-    }
-  });
-
-  test('le catalogue ne contient que des liens https exploitables', () => {
-    expect(RECIPES.length).toBeGreaterThanOrEqual(60);
-    for (const recipe of RECIPES) {
-      expect(recipe.url.startsWith('https://')).toBe(true);
-      expect(recipe.title.length).toBeGreaterThan(0);
-      expect(recipe.source.length).toBeGreaterThan(0);
-      expect(recipe.kcal).toBeGreaterThan(0);
-      expect(recipe.prot).toBeGreaterThan(0);
-    }
-    // Chaque URL n'apparaît qu'une fois : un doublon fausserait la déduplication par repas.
-    expect(new Set(RECIPES.map((r) => r.url)).size).toBe(RECIPES.length);
-  });
-
   test('le tirage est stable à profil égal : le serveur et le client voient la même chose', () => {
     forEachProfile((m, _d, _s, goal) => {
-      const a = buildRecipeSuggestions(m, goal).flatMap((r) => r.recipes.map((x) => x.title));
-      const b = buildRecipeSuggestions(m, goal).flatMap((r) => r.recipes.map((x) => x.title));
-      expect(a).toEqual(b);
+      expect(slugsDe(buildRecipeSuggestions(m, goal, ESSAI))).toEqual(
+        slugsDe(buildRecipeSuggestions(m, goal, ESSAI)),
+      );
     });
+  });
+
+  test('le tirage dépend du profil : deux profils ne voient pas tous la même chose', () => {
+    const journees = new Set<string>();
+    forEachProfile((m, _d, _s, goal) => {
+      journees.add(slugsDe(buildRecipeSuggestions(m, goal, ESSAI)).join());
+    });
+    // 60 combinaisons de profils et d'objectifs : si le tirage était figé, il n'y en aurait qu'une.
+    expect(journees.size).toBeGreaterThanOrEqual(20);
   });
 
   test('« changer » propose un autre plat, sans toucher aux cinq autres', () => {
     const m = metricsFor(PROFILS[2], 1, 2, 'seche');
-    const avant = buildRecipeSuggestions(m, 'seche');
-    const cle = avant[1].recipes[0].slotKey;
-    const apres = buildRecipeSuggestions(m, 'seche', { offsets: { [cle]: 1 } });
+    const avant = buildRecipeSuggestions(m, 'seche', ESSAI);
+    const cle = avant[2].recipes[1].slotKey;
+    const apres = buildRecipeSuggestions(m, 'seche', ESSAI, { offsets: { [cle]: 1 } });
 
-    expect(apres[1].recipes[0].title).not.toBe(avant[1].recipes[0].title);
+    expect(apres[2].recipes[1].slug).not.toBe(avant[2].recipes[1].slug);
     // Les autres créneaux ne bougent pas : changer un plat n'est pas rebattre la journée.
-    expect(apres[0].recipes.map((r) => r.title)).toEqual(avant[0].recipes.map((r) => r.title));
-    expect(apres[2].recipes.map((r) => r.title)).toEqual(avant[2].recipes.map((r) => r.title));
+    expect(slugsDe(apres).slice(0, 5)).toEqual(slugsDe(avant).slice(0, 5));
   });
 
   test('« changer » plusieurs fois de suite ne repropose jamais le même plat', () => {
     const m = metricsFor(PROFILS[1], 1, 2, 'maintien');
-    const cle = buildRecipeSuggestions(m, 'maintien')[1].recipes[0].slotKey;
     const vus = new Set<string>();
     for (let i = 0; i < 6; i++) {
-      const meal = buildRecipeSuggestions(m, 'maintien', { offsets: { [cle]: i } })[1];
-      vus.add(meal.recipes[0].title);
+      const meal = buildRecipeSuggestions(m, 'maintien', ESSAI, { offsets: { 'midi-0': i } })[1];
+      vus.add(meal.recipes[0].slug);
     }
     expect(vus.size).toBe(6);
   });
 
-  test('un filtre coché écarte vraiment l’ingrédient, à chaque repas', () => {
-    const m = metricsFor(PROFILS[2], 1, 2, 'seche');
-    for (const { key } of EXCLUSIONS) {
-      for (const meal of buildRecipeSuggestions(m, 'seche', { excluded: [key] })) {
-        expect(meal.recipes.length).toBeGreaterThan(0);
-        for (const r of meal.recipes) {
-          if (key === 'vegetarien') {
-            expect(r.contient).not.toContain('viande');
-            expect(r.contient).not.toContain('poisson');
-          } else {
-            expect(r.contient).not.toContain(key);
-          }
-        }
+  test('« changer » au-delà de ce qui reste fait le tour, sans rien vider ni rien répéter', () => {
+    const m = metricsFor(PROFILS[2], 1, 2, 'maintien');
+    const seul = ESSAI.filter((r) => r.slug === 'chili');
+    const repas = buildRecipeSuggestions(m, 'maintien', seul, { offsets: { 'midi-0': 50 } });
+    // Un seul plat au catalogue : il reste proposé à midi, et ne l'est pas une seconde fois le soir.
+    expect(slugsDe(repas)).toEqual(['chili']);
+    expect(repas[1].recipes[0].slotKey).toBe('midi-0');
+
+    // Sur un catalogue normal, le tour complet ramène à la première proposition.
+    const depart = buildRecipeSuggestions(m, 'maintien', ESSAI)[1].recipes[0].slug;
+    const tours = new Set<string>();
+    let retour = -1;
+    for (let i = 1; i <= ESSAI.length && retour < 0; i++) {
+      const slug = buildRecipeSuggestions(m, 'maintien', ESSAI, { offsets: { 'midi-0': i } })[1]
+        .recipes[0].slug;
+      if (slug === depart) retour = i;
+      else {
+        expect(tours.has(slug)).toBe(false);
+        tours.add(slug);
       }
     }
-  });
-
-  test('même tous les filtres cochés, la journée reste complète', () => {
-    const m = metricsFor(PROFILS[0], 0, 0, 'seche');
-    const tous = EXCLUSIONS.map((e) => e.key);
-    for (const meal of buildRecipeSuggestions(m, 'seche', { excluded: tous })) {
-      expect(meal.recipes).toHaveLength(2);
-      for (const r of meal.recipes) {
-        expect(r.contient).not.toContain('viande');
-        expect(r.contient).not.toContain('poisson');
-        expect(r.contient).not.toContain('oeufs');
-      }
-    }
-  });
-
-  test('le catalogue est assez large pour que deux profils ne voient pas la même chose', () => {
-    const titres = new Set<string>();
-    forEachProfile((m, _d, _s, goal) => {
-      for (const meal of buildRecipeSuggestions(m, goal)) {
-        for (const r of meal.recipes) titres.add(r.title);
-      }
-    });
-    // 60 combinaisons de profils et d'objectifs : si le tirage était figé, on verrait 6 titres.
-    expect(titres.size).toBeGreaterThanOrEqual(30);
-  });
-
-  test('le catalogue couvre les deux moments de la journée', () => {
-    expect(RECIPES.filter((r) => r.slot === 'matin').length).toBeGreaterThanOrEqual(12);
-    expect(RECIPES.filter((r) => r.slot === 'plat').length).toBeGreaterThanOrEqual(40);
-    // Plus aucun lien vers un blog : uniquement les deux sites demandés.
-    for (const r of RECIPES) {
-      expect(['Marmiton', 'Femme Actuelle']).toContain(r.source);
-    }
+    expect(retour).toBeGreaterThan(1);
   });
 });
 

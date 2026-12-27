@@ -129,6 +129,10 @@ describe('lecture du profil enregistré', () => {
     expect(parseProfile(JSON.stringify(avec))?.excluded).toEqual(['poisson', 'vegetarien']);
     // Un champ absent ou d'un autre type ne casse rien : on repart sans filtre.
     expect(parseProfile(JSON.stringify({ ...valide, excluded: 'poisson' }))?.excluded).toEqual([]);
+    // « Sans laitages » est arrivé après coup, sans changement de version : il se relit comme les
+    // autres, et un profil qui ne l'a pas n'a simplement pas ce filtre.
+    const laitages = { ...valide, excluded: ['porc', 'laitier', 'inventé'] };
+    expect(parseProfile(JSON.stringify(laitages))?.excluded).toEqual(['porc', 'laitier']);
   });
 
   test('un profil v1 est migré vers les deux axes plutôt que perdu', () => {

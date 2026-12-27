@@ -40,7 +40,6 @@ const ICON_NAMES = [
   'ble',
   'coche',
   'rotation',
-  'lienExterne',
   'eclair',
   'silhouette',
   // Réglages, et le motif « en savoir plus »

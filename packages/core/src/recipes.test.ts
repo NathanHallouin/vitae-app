@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, test } from 'bun:test';
-import { compteurRecettes } from './recipes';
+import { compteurRecettes, EXCLUSIONS, respecteExclusions } from './recipes';
 
 describe('compteurRecettes', () => {
   test('sans filtre actif, il annonce le catalogue entier', () => {
@@ -32,5 +32,28 @@ describe('compteurRecettes', () => {
 
   test('zéro prend le singulier, comme en français', () => {
     expect(compteurRecettes(0, 62)).toBe('0 recette sur 62');
+  });
+});
+
+describe('filtres d’ingrédients', () => {
+  test('« sans laitages » écarte tout plat qui en contient, et seulement ceux-là', () => {
+    expect(respecteExclusions(['laitier'], ['laitier'])).toBe(false);
+    expect(respecteExclusions(['viande', 'laitier'], ['laitier'])).toBe(false);
+    expect(respecteExclusions(['viande', 'oeufs'], ['laitier'])).toBe(true);
+  });
+
+  test('« végétarien » n’écarte ni les œufs ni les laitages', () => {
+    expect(respecteExclusions(['oeufs', 'laitier'], ['vegetarien'])).toBe(true);
+    expect(respecteExclusions(['poisson'], ['vegetarien'])).toBe(false);
+  });
+
+  test('les libellés se lisent seuls : chacun dit ce qu’il écarte', () => {
+    expect(EXCLUSIONS.map((e) => e.label)).toEqual([
+      'Sans poisson',
+      'Sans porc',
+      'Sans œufs',
+      'Sans laitages',
+      'Végétarien',
+    ]);
   });
 });
