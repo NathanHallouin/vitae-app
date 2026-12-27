@@ -144,13 +144,21 @@ export function supprimerPesee(date: string): EcriturePesees {
  *
  * Le poids garde l'âge qu'il avait dans le fichier : restaurer n'est pas se peser.
  *
- * Les recettes gardées sont remplacées comme le reste, y compris par la liste vide d'un fichier
- * écrit avant qu'elles n'existent : restaurer rend l'état du fichier, pas un mélange des deux. Le
- * menu du jour et la liste de courses n'y sont pas — ils ne valent que quelques jours, et un
+ * Les recettes gardées sont remplacées comme le reste quand le fichier les porte — restaurer rend
+ * l'état du fichier, pas un mélange des deux. Un fichier écrit avant qu'elles n'existent ne les
+ * porte pas (`favoris: null`) : celles de l'appareil restent alors en place. Les vider au nom d'un
+ * fichier qui n'en dit rien effaçait sans prévenir ce que personne n'avait demandé d'effacer.
+ *
+ * Le menu du jour et la liste de courses n'y sont pas — ils ne valent que quelques jours, et un
  * fichier rangé depuis trois mois n'a rien à en dire.
  */
 export function restaurerDonnees(
-  sauvegarde: { profil: StoredProfile | null; pesees: Pesee[]; lu: string[]; favoris: string[] },
+  sauvegarde: {
+    profil: StoredProfile | null;
+    pesees: Pesee[];
+    lu: string[];
+    favoris: string[] | null;
+  },
   now: Date = new Date(),
 ): boolean {
   const avant = [PROFILE_KEY, SUIVI_KEY, LU_KEY, FAVORIS_KEY].map(
@@ -162,7 +170,7 @@ export function restaurerDonnees(
     (profil === null || ecrireProfilRestaure(profil, now)) &&
     saveSuivi(pesees) &&
     saveLu(lu) &&
-    saveFavoris(favoris);
+    (favoris === null || saveFavoris(favoris));
 
   if (!reussi) {
     for (const [cle, valeur] of avant) {

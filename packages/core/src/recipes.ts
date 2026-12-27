@@ -12,9 +12,9 @@
  * par son `slug`. Et quand les filtres ne laissent rien pour un repas, il n'y a plus de quoi
  * combler — le repas sort vide, et l'écran le dit (`REPAS_SANS_RECETTE`).
  *
- * Le tirage est aléatoire mais reproductible : même profil, même proposition d'un rendu à l'autre
- * (sinon le serveur et le navigateur afficheraient deux choses différentes). Ce qui bouge, ce sont
- * les décalages demandés par l'utilisateur via « changer ».
+ * Le tirage est aléatoire mais reproductible : même profil et même jour, même proposition d'un
+ * rendu à l'autre (sinon deux passages sur l'écran afficheraient deux choses différentes). Ce qui
+ * bouge dans la journée, ce sont les décalages demandés par l'utilisateur via « changer ».
  */
 
 import type { Metrics } from './calc';
@@ -163,8 +163,8 @@ export interface MealSuggestions {
   /**
    * Deux propositions au plus ; moins, voire aucune, quand les filtres réduisent trop le choix.
    *
-   * Elles sont calculées même quand un plat est retenu : l'écran ne les montre pas alors, mais
-   * « changer d'avis » doit les retrouver sans que la journée entière soit rebattue.
+   * Aucune quand un plat est retenu : il n'y a plus rien à proposer pour ce repas. Le tirage du
+   * repas est fait quand même, sans être rendu — voir `buildRecipeSuggestions`.
    */
   recipes: Suggestion[];
 }
@@ -405,17 +405,8 @@ export function buildRecipeSuggestions(
   const favoris = new Set(options.favoris ?? []);
   const base = graine(m, goal, options.jour);
 
-  // Les bases sont suivies par moment de la journée, pas globalement : un smoothie au petit
-  // déjeuner n'a aucune raison d'interdire une salade de lentilles le soir.
-  const usedBases: Record<Slot, Set<Base>> = { matin: new Set(), plat: new Set() };
-  const usedSlugs = new Set<string>();
-
   /**
-   * Les plats mis au menu passent avant tout tirage, pour les trois repas d'un coup.
-   *
-   * Un plat retenu pour le dîner pèse ainsi déjà sur les propositions du déjeuner : son ingrédient
-   * dominant est tenu pour servi, et lui-même n'est reproposé nulle part. Traités repas par repas,
-   * le saumon retenu le soir n'aurait pas empêché un autre poisson de sortir à midi.
+   * Les plats mis au menu, relevés pour les trois repas d'un coup.
    *
    * Seul ce qui ne peut pas s'afficher est ignoré : une recette inconnue, un moment qui ne va pas
    * avec le repas, un plat qu'un filtre écarte. Le plancher de densité et la règle de variété, eux,
@@ -426,55 +417,99 @@ export function buildRecipeSuggestions(
     const plat = plats.find((r) => r.slug === options.retenus?.[repas.cle]);
     if (!plat || plat.slot !== repas.slot || !autorisee(plat, excluded)) continue;
     retenus.set(repas.cle, plat);
-    usedSlugs.add(plat.slug);
-    usedBases[repas.slot].add(plat.base);
   }
 
-  return REPAS.map((repas) => {
+  /**
+   * Le tirage des trois repas, deux plats chacun, compte tenu des plats `imposes`.
+   *
+   * Un plat imposé pèse sur les **autres** repas, le dîner sur le déjeuner comme l'inverse : son
+   * ingrédient dominant y est tenu pour servi, et lui-même n'y est pas proposé. Traités repas par
+   * repas, le saumon retenu le soir n'aurait pas empêché un autre poisson de sortir à midi.
+   *
+   * Il ne pèse pas sur son propre repas, qui fait le tirage qu'il aurait fait sans lui. Personne
+   * ne voit ce tirage-là ; il sert à tenir en place les repas suivants.
+   */
+  const tirer = (imposes: Map<CleRepas, Recipe>): Recipe[][] => {
+    // Les bases sont suivies par moment de la journée, pas globalement : un smoothie au
+    // petit-déjeuner n'a aucune raison d'interdire une salade de lentilles le soir.
+    const basesTirees: Record<Slot, Set<Base>> = { matin: new Set(), plat: new Set() };
+    const slugsTires = new Set<string>();
+
+    return REPAS.map((repas) => {
+      const ailleurs = [...imposes].flatMap(([cle, plat]) => (cle === repas.cle ? [] : [plat]));
+      const pris = (r: Recipe) => slugsTires.has(r.slug) || ailleurs.some((p) => p.slug === r.slug);
+      const servie = (b: Base) =>
+        basesTirees[repas.slot].has(b) ||
+        ailleurs.some((p) => p.slot === repas.slot && p.base === b);
+
+      const pool = tirage(
+        plats.filter((r) => r.slot === repas.slot && autorisee(r, excluded)),
+        goal,
+      );
+
+      const picked: Recipe[] = [];
+      for (let i = 0; i < PAR_REPAS; i++) {
+        const libres = melange(pool, base ^ hash(`${repas.cle}-${i}`)).filter((r) => !pris(r));
+        if (libres.length === 0) continue;
+
+        // D'abord ce qui respecte la règle de variété, ensuite le reste : c'est un ordre de
+        // préférence et non un filtre, pour ne jamais rendre un repas incomplet quand les filtres
+        // réduisent fort le catalogue.
+        const varie = (r: Recipe) => !servie(r.base) && !picked.some((p) => p.base === r.base);
+        // Les recettes gardées passent devant, mais **à l'intérieur** de chaque rang : la variété
+        // reste la première préférence, et le vivier a déjà appliqué les filtres et le plancher
+        // de densité. Garder une recette dit « j'aime », pas « passez outre ».
+        const ordre = [
+          ...favorisDAbord(libres.filter(varie), favoris),
+          ...favorisDAbord(
+            libres.filter((r) => !varie(r)),
+            favoris,
+          ),
+        ];
+
+        // « Changer » avance d'un rang, et fait le tour : au bout de la liste il ramène au début
+        // plutôt que de vider le créneau, qui se retrouvait sans proposition après quelques
+        // pressions.
+        const choisi = ordre[(offsets[`${repas.cle}-${i}`] ?? 0) % ordre.length];
+        picked.push(choisi);
+        slugsTires.add(choisi.slug);
+        basesTirees[repas.slot].add(choisi.base);
+      }
+      return picked;
+    });
+  };
+
+  /**
+   * Choisir un plat proposé ne rebat rien.
+   *
+   * Le tirage de la journée a déjà compté chacune de ses propositions : aucune ne sort deux fois,
+   * et la variété est réglée entre elles. Tant que tout ce qui est retenu en fait partie — c'est
+   * le cas de qui touche « Choisir » — ce tirage reste donc celui qu'on affiche, et les autres
+   * repas ne bougent pas d'un plat. La première écriture imposait le plat choisi à tous les
+   * tirages : le déjeuner retenu, son tirage caché en sortait un autre, qui prenait au dîner l'une
+   * de ses deux propositions — plus d'une fois sur deux, et souvent celle qu'on allait choisir.
+   *
+   * Un plat venu d'ailleurs — mis au menu depuis sa fiche — n'a été compté par personne. Lui
+   * s'impose, et les propositions s'écartent pour ne répéter ni le plat ni son ingrédient.
+   */
+  const sansChoix = tirer(new Map());
+  const toutEstPropose = REPAS.every((repas, i) => {
+    const retenu = retenus.get(repas.cle);
+    return !retenu || sansChoix[i].some((r) => r.slug === retenu.slug);
+  });
+  const tires = toutEstPropose ? sansChoix : tirer(retenus);
+
+  return REPAS.map((repas, i) => {
     const budget = budgetDuRepas(m, repas.cle);
     const retenu = retenus.get(repas.cle);
-    const seen = usedBases[repas.slot];
-    const pool = tirage(
-      plats.filter((r) => r.slot === repas.slot && autorisee(r, excluded)),
-      goal,
-    );
-
-    const picked: Recipe[] = [];
-    for (let i = 0; i < PAR_REPAS; i++) {
-      const libres = melange(pool, base ^ hash(`${repas.cle}-${i}`)).filter(
-        (r) => !usedSlugs.has(r.slug),
-      );
-      if (libres.length === 0) continue;
-
-      // D'abord ce qui respecte la règle de variété, ensuite le reste : c'est un ordre de
-      // préférence et non un filtre, pour ne jamais rendre un repas incomplet quand les filtres
-      // réduisent fort le catalogue.
-      const varie = (r: Recipe) => !seen.has(r.base) && !picked.some((p) => p.base === r.base);
-      // Les recettes gardées passent devant, mais **à l'intérieur** de chaque rang : la variété
-      // reste la première préférence, et le vivier a déjà appliqué les filtres et le plancher de
-      // densité. Garder une recette dit « j'aime », pas « passez outre ».
-      const ordre = [
-        ...favorisDAbord(libres.filter(varie), favoris),
-        ...favorisDAbord(
-          libres.filter((r) => !varie(r)),
-          favoris,
-        ),
-      ];
-
-      // « Changer » avance d'un rang, et fait le tour : au bout de la liste il ramène au début
-      // plutôt que de vider le créneau, qui se retrouvait sans proposition après quelques pressions.
-      const choisi = ordre[(offsets[`${repas.cle}-${i}`] ?? 0) % ordre.length];
-      picked.push(choisi);
-      usedSlugs.add(choisi.slug);
-      seen.add(choisi.base);
-    }
-
     return {
       cle: repas.cle,
       name: repas.nom,
       budget,
       retenu: retenu ? toSuggestion(retenu, budget, repas.cle, repas.cle) : null,
-      recipes: picked.map((r, i) => toSuggestion(r, budget, repas.cle, `${repas.cle}-${i}`)),
+      recipes: retenu
+        ? []
+        : tires[i].map((r, rang) => toSuggestion(r, budget, repas.cle, `${repas.cle}-${rang}`)),
     };
   });
 }

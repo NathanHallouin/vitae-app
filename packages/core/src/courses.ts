@@ -442,6 +442,30 @@ export function portionsACuisiner(portionsRecette: number, part: number): number
   return Math.ceil(Math.max(portionsRecette, part) * 2) / 2;
 }
 
+/**
+ * Ce qu'on cuisine pour un menu : un plat par ligne, pour tous les repas où il figure.
+ *
+ * Le même plat peut être retenu à midi et le soir — c'est un choix permis, et celui de qui cuisine
+ * une fois pour deux repas. La liste ne garde qu'une ligne par plat : compter chaque repas à part
+ * y laissait la part d'un seul, soit moitié moins de dinde que ce que le menu annonçait. Les parts
+ * s'additionnent donc d'abord, et c'est leur somme qu'on compare à la recette.
+ *
+ * `prevuePour` rend le nombre de portions pour lequel la recette est écrite, ou rien si elle
+ * n'existe plus : ce module ne connaît pas le catalogue, et un plat disparu ne s'achète pas.
+ */
+export function aCuisinerPourLeMenu(
+  retenus: { slug: string; portions: number }[],
+  prevuePour: (slug: string) => number | undefined,
+): { slug: string; portions: number }[] {
+  const parts = new Map<string, number>();
+  for (const plat of retenus) parts.set(plat.slug, (parts.get(plat.slug) ?? 0) + plat.portions);
+
+  return [...parts].flatMap(([slug, part]) => {
+    const recette = prevuePour(slug);
+    return recette ? [{ slug, portions: portionsACuisiner(recette, part) }] : [];
+  });
+}
+
 export const TEXTES_COURSES = {
   titre: 'Liste de courses',
   intro:
@@ -453,6 +477,8 @@ export const TEXTES_COURSES = {
   voir: 'Voir la liste',
   plats: 'Les plats',
   retirer: 'Retirer',
+  /** ce que le bouton dit à qui ne voit pas à côté de quel plat il se trouve */
+  retirerLePlat: (titre: string) => `Retirer « ${titre} » de la liste`,
   articles: 'À prendre',
   divers: 'Assaisonnements, et ce qui ne se compte pas',
   /** sous le titre des articles : d'où vient chaque ligne ne s'affiche que s'il y a plusieurs plats */

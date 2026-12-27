@@ -15,7 +15,7 @@ export interface Section {
 }
 
 /** Date de dernière révision, affichée en bas de page. À corriger à chaque modification du texte. */
-export const CONFIDENTIALITE_MAJ = '2026-08-14';
+export const CONFIDENTIALITE_MAJ = '2026-12-27';
 
 export const CONFIDENTIALITE_RESUME =
   'Cette application ne collecte aucune donnée. Vos réponses sont enregistrées sur votre appareil, et nulle part ailleurs.';
@@ -53,8 +53,9 @@ export const CONFIDENTIALITE: Section[] = [
   {
     titre: 'Ce qui sort de l’application',
     paragraphes: [
-      'Un seul cas : les suggestions de recettes renvoient vers des sites de cuisine extérieurs. Toucher l’une d’elles ouvre une page web, et le site visité applique alors sa propre politique. Le lien ne transporte aucune de vos informations : c’est une simple recherche par mots-clés.',
-      'Aucune autre fonction de l’application n’ouvre de connexion réseau.',
+      'Seulement ce que vous envoyez vous-même. Deux gestes font sortir quelque chose : enregistrer une sauvegarde de vos données, et partager votre liste de courses. Dans les deux cas, c’est votre appareil qui vous demande où le ranger ou à qui l’envoyer, et nous n’en recevons rien. Si vous passez par une messagerie ou un autre service, c’est sa politique qui s’applique à ce que vous lui confiez.',
+      'Les recettes sont dans l’application : les lire, les garder ou composer votre menu n’ouvre aucune page extérieure.',
+      'Aucune fonction de l’application n’ouvre de connexion réseau.',
     ],
   },
   {

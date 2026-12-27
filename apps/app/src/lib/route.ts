@@ -6,8 +6,9 @@ import type { Href } from 'expo-router';
  * `expo-router` typé génère une union littérale de toutes les routes existantes, ce qui est une
  * excellente chose : une faute de frappe dans un `href` écrit à la main casse la compilation. Mais
  * le métier, lui, ne connaît pas le routeur. `@vitae/core/nav` décrit le plan de navigation en
- * chaînes, `@vitae/core/explainers` renvoie vers l'écran suivant, et le moteur de suggestions
- * produit l'adresse d'une recette : trois modules qui doivent rester utilisables sans expo-router.
+ * chaînes et `@vitae/core/explainers` renvoie vers l'écran suivant : deux modules qui doivent
+ * rester utilisables sans expo-router. Les adresses des recettes, elles, se composent dans les
+ * écrans à partir d'un `slug`.
  *
  * Ce transtypage est le point de passage, et il est unique exprès — un `as Href` éparpillé dans
  * trois écrans se serait multiplié sans qu'on s'en aperçoive.

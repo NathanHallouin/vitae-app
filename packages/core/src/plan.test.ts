@@ -465,10 +465,39 @@ describe('plats retenus', () => {
     expect(repas[1].recipes).toHaveLength(2);
   });
 
-  test('un repas garde ses propositions quand un plat y est retenu', () => {
-    // L'écran ne les montre pas, mais « changer d'avis » doit les retrouver telles quelles.
+  test('choisir un plat proposé laisse en place les propositions des autres repas', () => {
+    // On choisit un plat, on ne relance pas un tirage : celui qui a retenu son déjeuner et
+    // s'apprêtait à prendre un dîner doit le retrouver où il l'a vu. « Changer » y compris — les
+    // décalages déjà demandés font partie de ce qui est affiché.
+    const propositions = (repas: ReturnType<typeof buildRecipeSuggestions>, cle: string) =>
+      repas.find((r) => r.cle === cle)?.recipes.map((r) => r.slug);
+
+    for (const objectif of ['maintien', 'seche'] as const) {
+      const mm = metricsFor(PROFILS[2], 1, 2, objectif);
+      for (const jour of ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30']) {
+        for (const offsets of [{}, { 'midi-0': 2, 'soir-1': 1 }] as Record<string, number>[]) {
+          const avant = buildRecipeSuggestions(mm, objectif, ESSAI, { jour, offsets });
+          for (const repas of avant) {
+            for (const plat of repas.recipes) {
+              const apres = buildRecipeSuggestions(mm, objectif, ESSAI, {
+                jour,
+                offsets,
+                retenus: { [repas.cle]: plat.slug },
+              });
+              for (const autre of avant.filter((r) => r.cle !== repas.cle)) {
+                expect(propositions(apres, autre.cle)).toEqual(propositions(avant, autre.cle));
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('un repas dont le plat est retenu ne propose plus rien', () => {
     const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, { retenus: { midi: 'chili' } });
-    expect(repas[1].recipes).toHaveLength(2);
+    expect(repas[1].recipes).toEqual([]);
+    expect(repas[2].recipes).toHaveLength(2);
   });
 });
 

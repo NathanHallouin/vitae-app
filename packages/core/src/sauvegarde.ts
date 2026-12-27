@@ -49,11 +49,15 @@ export interface Sauvegarde {
   /**
    * Les recettes gardées.
    *
-   * Arrivées comme `lu`, après la version 1 et sans la faire monter : un fichier d'avant se relit
-   * avec une liste vide. Le menu du jour et la liste de courses, eux, ne sont pas sauvegardés — ce
-   * sont des choses de la semaine, périmées bien avant qu'on ait besoin du fichier.
+   * Arrivées comme `lu`, après la version 1 et sans la faire monter. `null` à la lecture d'un
+   * fichier qui ne porte pas le champ : il a été écrit avant qu'elles n'existent et n'a rien à en
+   * dire — ce qui n'est pas dire qu'il n'y en a aucune. Une liste vide, elle, est une réponse.
+   * `restaurerDonnees` tient les deux à part.
+   *
+   * Le menu du jour et la liste de courses ne sont pas sauvegardés — ce sont des choses de la
+   * semaine, périmées bien avant qu'on ait besoin du fichier.
    */
-  favoris: string[];
+  favoris: string[] | null;
 }
 
 /**
@@ -155,7 +159,8 @@ export function lireSauvegarde(texte: string): Lecture {
   const pesees = Array.isArray(s.pesees) ? lirePesees(s.pesees) : [];
   const profil = lireProfilDeSauvegarde(s.profil);
   const lu = listeDeSlugs(s.lu);
-  const favoris = listeDeSlugs(s.favoris);
+  // Un champ absent, ou qui n'est pas une liste, ne dit rien des recettes gardées.
+  const favoris = Array.isArray(s.favoris) ? listeDeSlugs(s.favoris) : null;
 
   // Ni les notions lues ni les recettes gardées ne suffisent à justifier une restauration : ce
   // sont des conforts, pas des données qu'on redoute de perdre. Un fichier qui ne contiendrait

@@ -111,7 +111,7 @@ export default function ListeDeCourses() {
               </Link>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${TEXTES_COURSES.retirer} « ${plat.titre} » de la liste`}
+                accessibilityLabel={TEXTES_COURSES.retirerLePlat(plat.titre)}
                 onPress={() => retirer(plat.slug)}
                 className="rounded-full border border-line px-3 py-[6px] active:border-primary-ink"
               >

@@ -20,6 +20,7 @@ import {
   lireRepas,
   type Part,
   partDuRepas,
+  phraseAjustee,
   phraseCollation,
   phrasesMenu,
   phrasesPart,
@@ -214,6 +215,15 @@ describe('le total du menu', () => {
     restants: ['soir'],
   };
 
+  test('un repas que les filtres vident n’est pas « à choisir »', () => {
+    // « sans laitages » et « sans œufs » ne laissent aucun petit-déjeuner : annoncer qu'il reste
+    // à choisir, sous une carte qui dit qu'aucune recette ne passe, serait demander l'impossible.
+    const sansMatin = ESSAI.filter((plat) => plat.slot !== 'matin');
+    const repas = buildRecipeSuggestions(m, 'maintien', sansMatin, { retenus: { midi: 'chili' } });
+    expect(repas[0].recipes).toEqual([]);
+    expect(totalDuMenu(repas, m)?.restants).toEqual(['soir']);
+  });
+
   test('rien de retenu : pas de total à annoncer', () => {
     expect(totalDuMenu(avec({}), m)).toBeNull();
   });
@@ -304,5 +314,36 @@ describe('garder une recette', () => {
     expect(TEXTES_FAVORIS.gardee).toBe('Gardée');
     expect(TEXTES_FAVORIS.filtre).toBe('Mes recettes');
     expect(TEXTES_FAVORIS.action).not.toBe(TEXTES_FAVORIS.gardee);
+  });
+});
+
+describe('ce que les gestes disent à qui ne voit pas l’écran', () => {
+  test('chaque geste du menu nomme le plat', () => {
+    expect(TEXTES_MENU.precisions.choisir('Chili con carne')).toBe(
+      'mettre « Chili con carne » au menu',
+    );
+    expect(TEXTES_MENU.precisions.changer('Chili con carne')).toBe(
+      'proposer un autre plat à la place de « Chili con carne »',
+    );
+    expect(TEXTES_MENU.precisions.changerDAvis('Chili con carne')).toBe(
+      'retirer « Chili con carne » du menu',
+    );
+  });
+
+  test('le choix du repas a un nom', () => {
+    expect(TEXTES_PART.quelRepas).toBe('Pour quel repas');
+  });
+});
+
+describe('les quantités ajustées', () => {
+  test('la recette d’origine s’accorde : « 1 portion », « 4 portions »', () => {
+    // Depuis que la fiche s'ouvre sur la part du lecteur, cette phrase s'affiche d'emblée sur un
+    // petit-déjeuner écrit pour une personne. « prévue pour 1 portions » s'y lisait.
+    expect(phraseAjustee(1)).toBe(
+      'Quantités ajustées depuis la recette d’origine, prévue pour 1 portion.',
+    );
+    expect(phraseAjustee(4)).toBe(
+      'Quantités ajustées depuis la recette d’origine, prévue pour 4 portions.',
+    );
   });
 });

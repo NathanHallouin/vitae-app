@@ -8,8 +8,9 @@ import { useProfile } from '@/state/ProfileProvider';
  * et leurs ingrédients additionnés.
  *
  * Rien de cela n'est stocké — seuls les plats et les coches le sont. Le calcul parcourt quelques
- * dizaines de lignes et ne se refait que quand les plats changent : cocher un article ne le relance
- * pas.
+ * dizaines de lignes, et se refait à chaque écriture de la liste, coche comprise : le stockage,
+ * relu après l'écriture, rend un tableau de plats neuf. Ce `useMemo` n'épargne donc que les rendus
+ * qui ne touchent pas à la liste — c'est assez, à cette taille.
  */
 export function useListeDeCourses(): { plats: PlatACuisiner[]; liste: Liste; articles: number } {
   const { courses } = useProfile();

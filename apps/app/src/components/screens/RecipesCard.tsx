@@ -1,7 +1,7 @@
 import { getRecipe, platsMaison } from '@vitae/content';
 import type { Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
-import { portionsACuisiner, TEXTES_COURSES } from '@vitae/core/courses';
+import { aCuisinerPourLeMenu, TEXTES_COURSES } from '@vitae/core/courses';
 import { kcal } from '@vitae/core/format';
 import {
   introMenu,
@@ -86,17 +86,12 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
   const tips = eatingTips(metrics);
 
   // Ce qu'on cuisine pour chaque plat retenu : la recette entière, ou sa part si elle est plus
-  // grande. C'est cela qui part sur la liste de courses, pas la portion et demie de l'assiette.
-  const aCuisiner = meals.flatMap((meal) => {
-    const recette = meal.retenu ? getRecipe(meal.retenu.slug) : null;
-    if (!meal.retenu || !recette) return [];
-    return [
-      {
-        slug: recette.slug,
-        portions: portionsACuisiner(recette.portions, meal.retenu.portions),
-      },
-    ];
-  });
+  // grande. C'est cela qui part sur la liste de courses, pas la portion et demie de l'assiette —
+  // et un plat retenu à deux repas y compte pour les deux.
+  const aCuisiner = aCuisinerPourLeMenu(
+    meals.flatMap((meal) => (meal.retenu ? [meal.retenu] : [])),
+    (slug) => getRecipe(slug)?.portions,
+  );
   const collation = phraseCollation(snackKcal(metrics));
 
   const basculer = (key: Exclusion) => {
@@ -160,7 +155,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
               <Plat plat={meal.retenu} auMenu>
                 <Geste
                   label={TEXTES_MENU.changerDAvis}
-                  precision={`retirer « ${meal.retenu.title} » du menu`}
+                  precision={TEXTES_MENU.precisions.changerDAvis(meal.retenu.title)}
                   onPress={() => libererPlat(meal.cle)}
                 />
               </Plat>
@@ -175,13 +170,13 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
                     <Geste
                       fort
                       label={TEXTES_MENU.choisir}
-                      precision={`mettre « ${plat.title} » au menu`}
+                      precision={TEXTES_MENU.precisions.choisir(plat.title)}
                       onPress={() => choisirPlat(meal.cle, plat.slug)}
                     />
                     <Geste
                       icone
                       label={TEXTES_MENU.changer}
-                      precision={`proposer un autre plat à la place de « ${plat.title} »`}
+                      precision={TEXTES_MENU.precisions.changer(plat.title)}
                       onPress={() => changer(plat.slotKey)}
                     />
                   </Plat>

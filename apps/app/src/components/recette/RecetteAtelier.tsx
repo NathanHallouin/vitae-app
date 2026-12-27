@@ -1,7 +1,13 @@
 import type { Recipe } from '@vitae/content';
 import { TEXTES_COURSES } from '@vitae/core/courses';
 import { fmtPortions } from '@vitae/core/format';
-import { enPortions, type Part, portionsDeDepart, TEXTES_PART } from '@vitae/core/menu';
+import {
+  enPortions,
+  type Part,
+  phraseAjustee,
+  portionsDeDepart,
+  TEXTES_PART,
+} from '@vitae/core/menu';
 import { scaleIngredient } from '@vitae/core/quantites';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -164,9 +170,7 @@ function Portions({
       </View>
 
       {valeur !== base ? (
-        <Text className="font-sans mt-3 text-caption text-muted2">
-          Quantités ajustées depuis la recette d’origine, prévue pour {base} portions.
-        </Text>
+        <Text className="font-sans mt-3 text-caption text-muted2">{phraseAjustee(base)}</Text>
       ) : null}
 
       {/* Ici et non sous les ingrédients : c'est le nombre de portions réglé juste au-dessus qui

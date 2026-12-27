@@ -11,6 +11,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   type Article,
+  aCuisinerPourLeMenu,
   compteurCourses,
   estCoche,
   lireLigne,
@@ -269,6 +270,43 @@ describe('ce qu’on met sur la liste', () => {
     expect(portionsACuisiner(2, 2)).toBe(2);
     // Arrondi au demi supérieur : il vaut mieux un reste qu'un manque.
     expect(portionsACuisiner(1, 1.2)).toBe(1.5);
+  });
+
+  test('le même plat retenu à deux repas se cuisine une fois, pour les deux', () => {
+    const prevuePour = (slug: string) => ({ emince: 2, chili: 4 })[slug];
+    // Deux portions à midi, deux le soir, d'une recette écrite pour deux : quatre portions à
+    // acheter, pas deux. La liste ne garde qu'une ligne par plat ; c'est donc ici que les deux
+    // repas s'additionnent.
+    expect(
+      aCuisinerPourLeMenu(
+        [
+          { slug: 'emince', portions: 2 },
+          { slug: 'emince', portions: 2 },
+        ],
+        prevuePour,
+      ),
+    ).toEqual([{ slug: 'emince', portions: 4 }]);
+    // Une portion et demie deux fois tient dans un chili pour quatre ; l'ordre est celui du menu.
+    expect(
+      aCuisinerPourLeMenu(
+        [
+          { slug: 'chili', portions: 1.5 },
+          { slug: 'emince', portions: 1 },
+          { slug: 'chili', portions: 1.5 },
+        ],
+        prevuePour,
+      ),
+    ).toEqual([
+      { slug: 'chili', portions: 4 },
+      { slug: 'emince', portions: 2 },
+    ]);
+    expect(aCuisinerPourLeMenu([{ slug: 'disparue', portions: 1 }], prevuePour)).toEqual([]);
+  });
+
+  test('retirer un plat se dit avec son titre', () => {
+    expect(TEXTES_COURSES.retirerLePlat('Chili con carne')).toBe(
+      'Retirer « Chili con carne » de la liste',
+    );
   });
 
   test('le compteur accorde plats et articles', () => {

@@ -95,7 +95,10 @@ describe('les recettes gardées', () => {
   };
 
   test('une sauvegarde d’avant les favoris se relit, et une récente les rend', () => {
-    expect(lireOk(SAUVEGARDE_SANS_FAVORIS).favoris).toEqual([]);
+    // `null`, et non une liste vide : le fichier n'a rien à dire des recettes gardées, ce qui
+    // n'est pas dire qu'il n'y en a aucune. La restauration s'en sert pour ne pas y toucher.
+    expect(lireOk(SAUVEGARDE_SANS_FAVORIS).favoris).toBeNull();
+    expect(lireOk(construireSauvegarde(PROFIL, [], '2026-12-27')).favoris).toEqual([]);
     expect(
       lireOk(construireSauvegarde(PROFIL, [], '2026-12-27', [], [], ['chili'])).favoris,
     ).toEqual(['chili']);
@@ -103,7 +106,7 @@ describe('les recettes gardées', () => {
 
   test('un champ abîmé ne fait pas refuser le fichier', () => {
     const texte = JSON.stringify({ v: 1, profil: PROFIL, pesees: PESEES, favoris: 'chili' });
-    expect(lireOk(texte).favoris).toEqual([]);
+    expect(lireOk(texte).favoris).toBeNull();
     const melange = JSON.stringify({ v: 1, profil: PROFIL, pesees: [], favoris: ['a', 3, 'a'] });
     expect(lireOk(melange).favoris).toEqual(['a']);
   });

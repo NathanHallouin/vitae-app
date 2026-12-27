@@ -269,6 +269,13 @@ describe('restaurer une sauvegarde', () => {
     expect(loadFavoris()).toEqual(['chili']);
   });
 
+  test('un fichier d’avant les recettes gardées laisse celles de l’appareil', () => {
+    saveFavoris(['dahl']);
+    expect(restaurerDonnees({ ...sauvegarde(), favoris: null }, DECEMBRE)).toBe(true);
+    expect(loadProfile()?.poids).toBe('70');
+    expect(loadFavoris()).toEqual(['dahl']);
+  });
+
   for (const cle of ['vitae.v1.profile', CLE_SUIVI, 'vitae.v1.lu', FAVORIS_KEY]) {
     test(`un refus sur ${cle} se signale et laisse les données d’avant intactes`, () => {
       saveProfile(PROFIL, DECEMBRE);

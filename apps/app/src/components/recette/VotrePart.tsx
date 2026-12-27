@@ -95,7 +95,7 @@ export default function VotrePart({
       {possibles.length > 1 ? (
         <View
           accessibilityRole="radiogroup"
-          accessibilityLabel="Pour quel repas"
+          accessibilityLabel={TEXTES_PART.quelRepas}
           className="mt-4 flex-row flex-wrap gap-2"
         >
           {possibles.map((cle) => {

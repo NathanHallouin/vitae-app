@@ -84,6 +84,8 @@ export const TEXTES_PART = {
   invitation:
     'Quatre questions, et cette recette vous dira combien de portions prendre pour tomber sur vos repères.',
   action: ETAT_VIDE.action,
+  /** le nom du groupe « Déjeuner / Dîner », pour qui ne voit pas qu'il s'agit d'un choix */
+  quelRepas: 'Pour quel repas',
 } as const;
 
 /** Le nom d'un repas au milieu d'une phrase : « votre déjeuner », sans capitale. */
@@ -100,6 +102,16 @@ export function nomDuRepas(cle: CleRepas): string {
 /** « 1,5 portion », « 2 portions » : en français le pluriel commence à deux. */
 export function enPortions(n: number): string {
   return `${fmtPortions(n)} portion${n >= 2 ? 's' : ''}`;
+}
+
+/**
+ * Sous le sélecteur de portions, dès qu'il s'écarte de la recette telle qu'elle est écrite.
+ *
+ * Accordée : depuis que la fiche s'ouvre sur la part de son lecteur, la phrase s'affiche d'emblée
+ * sur un petit-déjeuner écrit pour une personne, et « prévue pour 1 portions » s'y lisait.
+ */
+export function phraseAjustee(portionsRecette: number): string {
+  return `Quantités ajustées depuis la recette d’origine, prévue pour ${enPortions(portionsRecette)}.`;
 }
 
 /** Ce qu'il manque à un repas, et de quoi le combler sans se resservir. */
@@ -155,7 +167,14 @@ export interface TotalMenu {
   cibleKcal: number;
   /** son repère de protéines, en grammes */
   cibleProt: number;
-  /** les repas pour lesquels rien n'est encore choisi, dans l'ordre de la journée */
+  /**
+   * Les repas qui restent à choisir, dans l'ordre de la journée.
+   *
+   * Un repas sans plat retenu **et** sans proposition n'en est pas : avec « sans laitages » et
+   * « sans œufs », aucun petit-déjeuner ne passe, et la carte du repas le dit déjà. Annoncer en
+   * dessous qu'il « reste à choisir » demandait l'impossible, et retenait indéfiniment la phrase
+   * de la collation qui prend la suite d'un menu complet.
+   */
   restants: CleRepas[];
 }
 
@@ -177,7 +196,7 @@ export function totalDuMenu(repas: MealSuggestions[], m: Metrics): TotalMenu | n
     prot: retenus.reduce((somme, r) => somme + r.totalProt, 0),
     cibleKcal: m.target,
     cibleProt: proteines.grams,
-    restants: repas.filter((r) => !r.retenu).map((r) => r.cle),
+    restants: repas.filter((r) => !r.retenu && r.recipes.length > 0).map((r) => r.cle),
   };
 }
 
@@ -209,6 +228,15 @@ export const TEXTES_MENU = {
   changer: 'Changer',
   changerDAvis: 'Changer d’avis',
   auMenu: 'Au menu',
+  /**
+   * Ce que chaque geste dit à qui ne voit pas la carte où il se trouve : trois boutons « Choisir »
+   * à la suite ne se distinguent, pour un lecteur d'écran, que par le plat qu'ils nomment.
+   */
+  precisions: {
+    choisir: (titre: string) => `mettre « ${titre} » au menu`,
+    changer: (titre: string) => `proposer un autre plat à la place de « ${titre} »`,
+    changerDAvis: (titre: string) => `retirer « ${titre} » du menu`,
+  },
   /** sur la fiche d'une recette que les filtres écartent : le bouton n'y est pas, et on dit pourquoi */
   horsFiltres:
     'Vos filtres d’ingrédients écartent cette recette : elle ne peut pas aller à votre menu.',
