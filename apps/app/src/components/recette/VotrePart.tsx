@@ -1,10 +1,19 @@
-import { type Part, phrasesPart, repasPossibles, TEXTES_PART } from '@vitae/core/menu';
+import {
+  gesteDuMenu,
+  type Part,
+  phrasesPart,
+  repasPossibles,
+  TEXTES_MENU,
+  TEXTES_PART,
+} from '@vitae/core/menu';
 import { type CleRepas, REPAS, type Slot } from '@vitae/core/recipes';
 import { Text, View } from 'react-native';
+import Icon from '@/components/ui/Icon';
 import OptionButton from '@/components/ui/OptionButton';
 import { Button, Card, cx } from '@/components/ui/primitives';
 import TitreCarte from '@/components/ui/TitreCarte';
 import { useGroupeRadio } from '@/components/ui/useGroupeRadio';
+import { usePalette } from '@/theme/palette';
 
 /**
  * Ce que cette recette représente pour celui qui la lit : combien de portions, pour quel repas.
@@ -20,17 +29,31 @@ import { useGroupeRadio } from '@/components/ui/useGroupeRadio';
  * être celui du fichier.
  *
  * Une `Card` et non un `Bloc` : la fiche n'a pas un chiffre unique à donner, elle a une recette.
+ *
+ * C'est aussi d'ici qu'une recette va au menu du jour. « Manger » ne propose que deux plats par
+ * repas ; celui qu'on a trouvé en feuilletant le catalogue doit pouvoir y aller sans attendre que
+ * le tirage le sorte. Le geste suit le repas affiché : changer de repas change ce qu'il fait.
  */
 export default function VotrePart({
   moment,
   part,
   onRepas,
+  auMenu,
+  permise,
+  onMenu,
 }: {
   moment: Slot;
   /** `null` tant qu'aucun profil n'est enregistré */
   part: Part | null;
   onRepas: (repas: CleRepas) => void;
+  /** la recette est le plat retenu pour le repas affiché */
+  auMenu: boolean;
+  /** les filtres d'ingrédients du profil laissent passer la recette */
+  permise: boolean;
+  /** met la recette au menu du repas affiché, ou l'en retire */
+  onMenu: () => void;
 }) {
+  const palette = usePalette();
   const possibles = repasPossibles(moment);
   const naviguer = useGroupeRadio(possibles, part?.repas ?? possibles[0], onRepas);
 
@@ -49,6 +72,7 @@ export default function VotrePart({
   }
 
   const phrases = phrasesPart(part);
+  const geste = gesteDuMenu(part.repas, auMenu);
 
   return (
     <Card className="mb-3 px-5 py-5">
@@ -97,6 +121,31 @@ export default function VotrePart({
           })}
         </View>
       ) : null}
+
+      {/* Une recette que les filtres écartent ne va pas au menu : le moteur la libérerait aussitôt,
+          et le bouton aurait l'air de ne rien faire. On dit pourquoi plutôt que de le griser. */}
+      {permise ? (
+        <View className="mt-4 flex-row flex-wrap items-center gap-3">
+          <Button
+            variant={auMenu ? 'outlined' : 'contained'}
+            size="small"
+            onPress={onMenu}
+            accessibilityLabel={geste.precision}
+          >
+            {geste.action}
+          </Button>
+          {geste.etat ? (
+            <View className="flex-row items-center gap-[6px]">
+              <Icon name="coche" size={14} color={palette.primaryInk} />
+              <Text className="text-small font-sans-medium text-primary-ink">{geste.etat}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <Text className="font-sans mt-4 text-small leading-[20px] text-muted">
+          {TEXTES_MENU.horsFiltres}
+        </Text>
+      )}
     </Card>
   );
 }

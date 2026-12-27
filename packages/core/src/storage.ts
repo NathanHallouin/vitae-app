@@ -10,7 +10,8 @@
  */
 
 import type { GoalKey, Sexe } from './constants';
-import { EXCLUSIONS, type Exclusion } from './recipes';
+import { todayISO } from './date';
+import { type CleRepas, EXCLUSIONS, type Exclusion, REPAS } from './recipes';
 import { ajouterPesee, type Pesee, POIDS_MAX, POIDS_MIN } from './suivi';
 
 // La clé reste inchangée entre les versions : c'est le champ `v` qui porte le format, sinon un
@@ -458,7 +459,67 @@ export function saveLu(slugs: string[]): boolean {
   return ecrireCle(LU_KEY, JSON.stringify([...new Set(slugs)]));
 }
 
+/**
+ * Le menu du jour : un plat choisi par repas, au plus.
+ *
+ * Il porte sa date, et c'est ce qui le distingue de tout le reste de ce fichier : relu un autre
+ * jour, il ne vaut plus rien. Le menu est un projet de journée, pas un relevé de ce qui a été
+ * mangé — garder celui d'hier serait le premier pas vers un journal alimentaire, que cette
+ * application refuse d'être. Rien n'est donc conservé des jours passés : le menu suivant écrase.
+ *
+ * Seuls les slugs sont enregistrés. Les portions, les calories et le budget se recalculent à
+ * l'affichage depuis le profil du moment : un poids corrigé entre-temps change la part, pas le plat.
+ */
+export const MENU_KEY = 'vitae.v1.menu';
+const MENU_VERSION = 1;
+
+/** Le plat retenu pour chaque repas : la clé du repas, le slug de la recette. */
+export type ChoixDuJour = Partial<Record<CleRepas, string>>;
+
+/**
+ * Lecture tolérante, repas par repas — et vide pour tout autre jour que celui demandé.
+ *
+ * Une clé de repas inconnue ou un slug qui n'est pas une chaîne tombent seuls. Que le slug désigne
+ * encore une recette ne se juge pas ici : le stockage ne connaît pas le catalogue (voir
+ * `choixValides` dans `menu.ts`).
+ */
+export function parseMenu(raw: string | null, aujourdhui: string): ChoixDuJour {
+  if (!raw) return {};
+
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (typeof data !== 'object' || data === null) return {};
+
+  const enveloppe = data as Record<string, unknown>;
+  if (enveloppe.v !== MENU_VERSION || enveloppe.jour !== aujourdhui) return {};
+  if (typeof enveloppe.repas !== 'object' || enveloppe.repas === null) return {};
+
+  const repas = enveloppe.repas as Record<string, unknown>;
+  const choix: ChoixDuJour = {};
+  for (const { cle } of REPAS) {
+    const slug = repas[cle];
+    if (typeof slug === 'string' && slug) choix[cle] = slug;
+  }
+  return choix;
+}
+
+export function loadMenu(aujourdhui: string = todayISO()): ChoixDuJour {
+  return parseMenu(lireCle(MENU_KEY), aujourdhui);
+}
+
+/** Écrit le menu du jour, et rend si l'écriture a abouti. */
+export function saveMenu(choix: ChoixDuJour, aujourdhui: string = todayISO()): boolean {
+  return ecrireCle(MENU_KEY, JSON.stringify({ v: MENU_VERSION, jour: aujourdhui, repas: choix }));
+}
+
+/** Les clés dont un changement, venu d'un autre onglet, doit se voir dans celui-ci. */
+const CLES_AFFICHEES: string[] = [PROFILE_KEY, SUIVI_KEY, LU_KEY, MENU_KEY];
+
 /** Vrai si un changement sur cette clé touche ce qu'affiche l'application ; `null` = tout vidé. */
 export function concerneLesDonnees(key: string | null): boolean {
-  return key === null || key === PROFILE_KEY || key === SUIVI_KEY || key === LU_KEY;
+  return key === null || CLES_AFFICHEES.includes(key);
 }

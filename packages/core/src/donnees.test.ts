@@ -10,21 +10,28 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { isWeightStale } from './date';
 import {
+  choisirPlat,
   effacerDonnees,
   enregistrerPesee,
   enregistrerProfil,
+  libererPlat,
   modifierProfil,
   restaurerDonnees,
   supprimerPesee,
 } from './donnees';
 import {
+  concerneLesDonnees,
   datePoids,
   lireSecours,
   loadLu,
+  loadMenu,
   loadProfile,
   loadSuivi,
+  MENU_KEY,
   type ProfileInput,
+  parseMenu,
   saveLu,
+  saveMenu,
   saveProfile,
   saveSuivi,
   setProfileStore,
@@ -281,5 +288,80 @@ describe('tout effacer', () => {
     contenu.set(CLE_SUIVI, 'cassé');
     effacerDonnees();
     expect(contenu.size).toBe(0);
+  });
+});
+
+describe('le menu du jour', () => {
+  const HIER = '2026-12-26';
+  const JOUR = '2026-12-27';
+
+  test('un menu d’hier ne compte plus', () => {
+    saveMenu({ midi: 'chili-con-carne' }, HIER);
+    expect(loadMenu(JOUR)).toEqual({});
+    expect(loadMenu(HIER)).toEqual({ midi: 'chili-con-carne' });
+  });
+
+  test('choisir aujourd’hui n’hérite pas des repas d’hier', () => {
+    saveMenu({ soir: 'dahl' }, HIER);
+    expect(choisirPlat('midi', 'chili', JOUR)).toEqual({ ecrit: true, choix: { midi: 'chili' } });
+    expect(loadMenu(JOUR)).toEqual({ midi: 'chili' });
+  });
+
+  test('choisir relit avant d’écrire : un autre onglet a pu choisir le dîner', () => {
+    choisirPlat('midi', 'chili', JOUR);
+    // Un autre onglet écrit entre-temps, sans que celui-ci le sache.
+    saveMenu({ ...loadMenu(JOUR), soir: 'dahl' }, JOUR);
+    expect(choisirPlat('matin', 'porridge', JOUR).choix).toEqual({
+      matin: 'porridge',
+      midi: 'chili',
+      soir: 'dahl',
+    });
+  });
+
+  test('un second choix pour le même repas remplace le premier', () => {
+    choisirPlat('midi', 'chili', JOUR);
+    expect(choisirPlat('midi', 'curry', JOUR).choix).toEqual({ midi: 'curry' });
+  });
+
+  test('libérer un repas laisse les autres', () => {
+    choisirPlat('midi', 'chili', JOUR);
+    choisirPlat('soir', 'dahl', JOUR);
+    expect(libererPlat('midi', JOUR)).toEqual({ ecrit: true, choix: { soir: 'dahl' } });
+    expect(libererPlat('matin', JOUR).choix).toEqual({ soir: 'dahl' });
+  });
+
+  test('une clé de repas inconnue ou un slug qui n’est pas une chaîne tombent seuls', () => {
+    const brut = JSON.stringify({ v: 1, jour: JOUR, repas: { midi: 'a', gouter: 'b', soir: 3 } });
+    expect(parseMenu(brut, JOUR)).toEqual({ midi: 'a' });
+  });
+
+  test('ce qui ne se lit pas vaut un menu vide', () => {
+    expect(parseMenu(null, JOUR)).toEqual({});
+    expect(parseMenu('{', JOUR)).toEqual({});
+    expect(parseMenu('[]', JOUR)).toEqual({});
+    expect(parseMenu(JSON.stringify({ v: 2, jour: JOUR, repas: { midi: 'a' } }), JOUR)).toEqual({});
+    expect(parseMenu(JSON.stringify({ v: 1, jour: JOUR, repas: 'midi' }), JOUR)).toEqual({});
+    expect(parseMenu(JSON.stringify({ v: 1, repas: { midi: 'a' } }), JOUR)).toEqual({});
+  });
+
+  test('stockage refusé : le choix vaut pour la session, et l’écran le sait', () => {
+    choisirPlat('soir', 'dahl', JOUR);
+    refusees = (k) => k === MENU_KEY;
+    expect(choisirPlat('midi', 'chili', JOUR)).toEqual({
+      ecrit: false,
+      choix: { midi: 'chili', soir: 'dahl' },
+    });
+    expect(libererPlat('soir', JOUR)).toEqual({ ecrit: false, choix: {} });
+  });
+
+  test('« tout effacer » efface le menu', () => {
+    choisirPlat('midi', 'chili', JOUR);
+    expect(effacerDonnees()).toBe(true);
+    expect(loadMenu(JOUR)).toEqual({});
+    expect(contenu.has(MENU_KEY)).toBe(false);
+  });
+
+  test('un menu choisi dans un autre onglet concerne celui-ci', () => {
+    expect(concerneLesDonnees(MENU_KEY)).toBe(true);
   });
 });

@@ -9,10 +9,22 @@
  * Les copies sont ici, comme toutes celles du métier : elles se corrigent et se testent sans écran.
  */
 
-import type { Metrics } from './calc';
+import { buildMacros, type Metrics } from './calc';
 import { ETAT_VIDE } from './constants';
 import { fmtPortions, kcal } from './format';
-import { type Apport, apportPour, budgetDuRepas, type CleRepas, REPAS, type Slot } from './recipes';
+import {
+  type Apport,
+  apportPour,
+  budgetDuRepas,
+  type CleRepas,
+  type Exclusion,
+  type MealSuggestions,
+  REPAS,
+  type Recipe,
+  respecteExclusions,
+  type Slot,
+} from './recipes';
+import type { ChoixDuJour } from './storage';
 
 /** Ce qu'un plat apporte à un repas précis de la journée. */
 export interface Part extends Apport {
@@ -103,4 +115,144 @@ export function phrasesPart(part: Part): { repas: string; apport: string; manque
     apport: `${kcal(part.totalKcal)} kcal sur environ ${kcal(part.budget)} · ${part.totalProt} g de protéines`,
     manque: phraseManque(part.missingKcal),
   };
+}
+
+/**
+ * Ce qui reste d'un menu enregistré, une fois confronté au catalogue et aux filtres du moment.
+ *
+ * Trois cas libèrent un plat, et eux seuls :
+ *
+ * — **un filtre d'ingrédients l'écarte.** Cocher « sans poisson » est une déclaration plus forte
+ *   qu'avoir retenu le saumon ce matin ; garder le saumon au menu la contredirait à l'écran ;
+ * — **la recette a disparu** du catalogue, ou n'a jamais existé — une adresse recopiée de travers ;
+ * — **le moment ne correspond pas au repas** : un porridge au dîner ne se lit pas.
+ *
+ * Ce qui ne le libère pas, et c'est voulu : le plancher de densité protéique et la règle de
+ * variété. Ce sont des garde-fous sur ce que l'application *propose* ; ils n'interdisent pas ce
+ * qu'on *choisit*. Un plat retenu reste donc au menu même s'il n'aurait pas été proposé, et après
+ * un changement d'objectif.
+ */
+export function choixValides(
+  choix: ChoixDuJour,
+  plats: Recipe[],
+  excluded: Exclusion[],
+): ChoixDuJour {
+  const valides: ChoixDuJour = {};
+  for (const { cle, slot } of REPAS) {
+    const plat = plats.find((p) => p.slug === choix[cle]);
+    if (plat && plat.slot === slot && respecteExclusions(plat.contient, excluded)) {
+      valides[cle] = plat.slug;
+    }
+  }
+  return valides;
+}
+
+/** Ce que les plats retenus apportent, face aux repères de la journée. */
+export interface TotalMenu {
+  kcal: number;
+  prot: number;
+  /** le repère de calories de la page « Manger » */
+  cibleKcal: number;
+  /** son repère de protéines, en grammes */
+  cibleProt: number;
+  /** les repas pour lesquels rien n'est encore choisi, dans l'ordre de la journée */
+  restants: CleRepas[];
+}
+
+/**
+ * Le total du menu, ou `null` tant que rien n'est retenu.
+ *
+ * `null` et non un total à zéro : « 0 kcal sur 2 100 » se lirait comme un compteur qui attend
+ * d'être rempli, et c'est précisément ce que cet écran n'est pas. Le total n'existe que pour dire
+ * où mène ce qu'on vient de choisir.
+ */
+export function totalDuMenu(repas: MealSuggestions[], m: Metrics): TotalMenu | null {
+  const retenus = repas.flatMap((r) => (r.retenu ? [r.retenu] : []));
+  if (retenus.length === 0) return null;
+
+  // Les couleurs ne servent qu'à l'affichage de la répartition ; seuls les grammes comptent ici.
+  const [proteines] = buildMacros(m, { prot: '', fat: '', carb: '' });
+  return {
+    kcal: retenus.reduce((somme, r) => somme + r.totalKcal, 0),
+    prot: retenus.reduce((somme, r) => somme + r.totalProt, 0),
+    cibleKcal: m.target,
+    cibleProt: proteines.grams,
+    restants: repas.filter((r) => !r.retenu).map((r) => r.cle),
+  };
+}
+
+/** « le petit-déjeuner et le dîner », « le déjeuner » : une énumération française de un à trois termes. */
+function enumerer(termes: string[]): string {
+  if (termes.length <= 1) return termes.join('');
+  return `${termes.slice(0, -1).join(', ')} et ${termes[termes.length - 1]}`;
+}
+
+/**
+ * Le total du menu, en une phrase, et ce qu'il reste à choisir.
+ *
+ * Une phrase et non une jauge. Une barre qui se remplit au fil des choix dirait « il vous reste
+ * tant à manger », et ferait de l'écran un compteur de calories ; la phrase dit seulement ce que
+ * ce menu-là représente, face à un repère qui reste un ordre de grandeur.
+ */
+export function phrasesMenu(total: TotalMenu): { total: string; suite: string | null } {
+  return {
+    total: `Votre menu : ${kcal(total.kcal)} kcal sur ${kcal(total.cibleKcal)}, ${total.prot} g de protéines sur ${total.cibleProt}.`,
+    suite: total.restants.length
+      ? `Il reste ${enumerer(total.restants.map((cle) => `le ${nomDuRepas(cle)}`))} à choisir.`
+      : null,
+  };
+}
+
+export const TEXTES_MENU = {
+  titre: 'Votre menu du jour',
+  choisir: 'Choisir',
+  changer: 'Changer',
+  changerDAvis: 'Changer d’avis',
+  auMenu: 'Au menu',
+  /** sur la fiche d'une recette que les filtres écartent : le bouton n'y est pas, et on dit pourquoi */
+  horsFiltres:
+    'Vos filtres d’ingrédients écartent cette recette : elle ne peut pas aller à votre menu.',
+} as const;
+
+/**
+ * Un plat en une ligne : la part pour ce repas, et ce qu'elle apporte.
+ *
+ * La carte donnait les valeurs « par portion » puis, sur une seconde ligne, « comptez une portion
+ * et demie, soit… » — deux lignes dont la première ne servait qu'à calculer la seconde de tête.
+ * Seule compte la part : c'est elle qu'on mange, et c'est elle que le total du menu additionne.
+ */
+export function ligneDuPlat(apport: Apport): string {
+  return `${enPortions(apport.portions)} · ${kcal(apport.totalKcal)} kcal · ${apport.totalProt} g de protéines`;
+}
+
+/** Ce que la carte du menu dit avant de proposer quoi que ce soit. */
+export function introMenu(cible: number): string {
+  return `Nos recettes, tirées chaque jour pour tomber près de vos ${kcal(cible)} kcal et de vos besoins en protéines, sans servir deux fois le même ingrédient dans la journée. « Choisir » met un plat à votre menu d’aujourd’hui ; « Changer » en propose un autre.`;
+}
+
+/** Ce que les trois repas laissent de côté, et pourquoi il n'y a pas de recette pour cela. */
+export function phraseCollation(reste: number): string {
+  return `Ces trois repas couvrent environ 90 % de votre journée. Il reste ${kcal(reste)} kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.`;
+}
+
+/**
+ * Le geste de la fiche : mettre la recette au menu du repas affiché, ou l'en retirer.
+ *
+ * Trois textes et non un : « Mettre au menu de ce petit-déjeuner » ne tient pas sur un bouton à
+ * 320 px, où il finirait coupé d'une ellipse. Le bouton dit donc le geste, la carte dit déjà le
+ * repas juste au-dessus, et la précision redonne le tout à qui n'a que le bouton — un lecteur
+ * d'écran qui parcourt les contrôles de la page.
+ */
+export function gesteDuMenu(
+  repas: CleRepas,
+  auMenu: boolean,
+): { etat: string | null; action: string; precision: string } {
+  const ce = `ce ${nomDuRepas(repas)}`;
+  return auMenu
+    ? {
+        etat: `${TEXTES_MENU.auMenu} de ${ce}`,
+        action: 'Retirer du menu',
+        precision: `Retirer du menu de ${ce}`,
+      }
+    : { etat: null, action: 'Mettre au menu', precision: `Mettre au menu de ${ce}` };
 }

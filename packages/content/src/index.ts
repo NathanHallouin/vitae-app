@@ -59,17 +59,20 @@ export function getRecipeSlugs(): string[] {
  * importer celui-ci — ce paquet dépend déjà de lui pour son format. L'appelant fait donc le pont.
  */
 export function platsMaison(): PlatSuggere[] {
-  return RECETTES.map((r) =>
-    platMaison({
-      slug: r.slug,
-      title: r.titre,
-      kcal: r.kcal,
-      prot: r.proteines,
-      slot: r.moment,
-      // Le frontmatter est vérifié à la compilation contre les unions du moteur : la conversion
-      // ici ne peut pas rencontrer de valeur inconnue.
-      base: r.base as PlatSuggere['base'],
-      contient: r.contient as Ingredient[],
-    }),
-  );
+  return PLATS;
 }
+
+/** Calculé une fois : la liste est la même à chaque appel, et les écrans peuvent s'y fier. */
+const PLATS: PlatSuggere[] = RECETTES.map((r) =>
+  platMaison({
+    slug: r.slug,
+    title: r.titre,
+    kcal: r.kcal,
+    prot: r.proteines,
+    slot: r.moment,
+    // Le frontmatter est vérifié à la compilation contre les unions du moteur : la conversion
+    // ici ne peut pas rencontrer de valeur inconnue.
+    base: r.base as PlatSuggere['base'],
+    contient: r.contient as Ingredient[],
+  }),
+);

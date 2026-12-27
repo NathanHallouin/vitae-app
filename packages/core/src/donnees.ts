@@ -9,16 +9,20 @@
  * le vérifier : le code était dans un composant, le seul endroit que les tests n'atteignent pas.
  */
 
-import { isWeightStale } from './date';
+import { isWeightStale, todayISO } from './date';
+import type { CleRepas } from './recipes';
 import {
+  type ChoixDuJour,
   clearProfile,
   datePoids,
   ecrireCle,
   effacerCle,
   LU_KEY,
   lireCle,
+  loadMenu,
   loadProfile,
   loadSuivi,
+  MENU_KEY,
   PROFILE_KEY,
   PROFILE_VERSION,
   type ProfileInput,
@@ -26,6 +30,7 @@ import {
   type StoredProfile,
   SUIVI_KEY,
   saveLu,
+  saveMenu,
   saveProfile,
   saveSuivi,
 } from './storage';
@@ -155,13 +160,59 @@ function ecrireProfilRestaure(profil: StoredProfile, now: Date): boolean {
   return saveProfile({ ...champs, poidsLe: datePoids(profil) }, now);
 }
 
+export interface EcritureMenu {
+  /** faux : le choix ne vaut que pour la session en cours */
+  ecrit: boolean;
+  /** le menu à afficher : celui du stockage, ou celui qu'on voulait écrire s'il a refusé */
+  choix: ChoixDuJour;
+}
+
 /**
- * « Tout effacer » : le profil, les pesées, et les copies de secours.
+ * Écrit le menu du jour et rend celui à afficher.
+ *
+ * Même règle que pour le profil : quand le stockage refuse, c'est le menu demandé qui est rendu,
+ * et non celui d'avant. Quelqu'un dont le navigateur bloque le stockage a le droit de composer sa
+ * journée ; elle ne survivra simplement pas à la fermeture de l'onglet.
+ */
+function ecrireMenu(choix: ChoixDuJour, aujourdhui: string): EcritureMenu {
+  const ecrit = saveMenu(choix, aujourdhui);
+  return { ecrit, choix: ecrit ? loadMenu(aujourdhui) : choix };
+}
+
+/**
+ * Retient un plat pour un repas d'aujourd'hui ; un plat déjà retenu pour ce repas est remplacé.
+ *
+ * Le menu est relu avant d'être modifié — un autre onglet a pu choisir le dîner pendant qu'on
+ * regardait le déjeuner —, et relu **pour aujourd'hui** : les repas d'un menu d'hier ne s'héritent
+ * pas, ils sont écrasés par la première écriture du jour.
+ */
+export function choisirPlat(
+  repas: CleRepas,
+  slug: string,
+  aujourdhui: string = todayISO(),
+): EcritureMenu {
+  return ecrireMenu({ ...loadMenu(aujourdhui), [repas]: slug }, aujourdhui);
+}
+
+/** Libère un repas : ses propositions reviennent. */
+export function libererPlat(repas: CleRepas, aujourdhui: string = todayISO()): EcritureMenu {
+  const { [repas]: _libere, ...reste } = loadMenu(aujourdhui);
+  return ecrireMenu(reste, aujourdhui);
+}
+
+/**
+ * « Tout effacer » : le profil, les pesées, les copies de secours, et le menu du jour.
  *
  * Les clés sont retirées et non vidées par `saveSuivi([])`, qui mettrait de côté un historique
  * illisible — soit une donnée de santé conservée par le bouton qui promet de l'effacer. Le cours,
- * lui, reste : c'est une lecture, pas une donnée personnelle.
+ * lui, reste : c'est une lecture, pas une donnée personnelle. Le menu part : ce qu'on a choisi de
+ * manger dit un régime.
  */
 export function effacerDonnees(): boolean {
-  return [clearProfile(), effacerCle(SUIVI_KEY), effacerCle(SECOURS_KEY)].every(Boolean);
+  return [
+    clearProfile(),
+    effacerCle(SUIVI_KEY),
+    effacerCle(SECOURS_KEY),
+    effacerCle(MENU_KEY),
+  ].every(Boolean);
 }

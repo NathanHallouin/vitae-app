@@ -153,7 +153,19 @@ export interface MealSuggestions {
   name: string;
   /** budget calorique du repas */
   budget: number;
-  /** deux propositions au plus ; moins, voire aucune, quand les filtres réduisent trop le choix */
+  /**
+   * Le plat que l'utilisateur a mis à son menu pour ce repas, ou `null`.
+   *
+   * Il porte ses portions comme une proposition, réglées sur le même budget. Son `slotKey` est la
+   * clé du repas seule (`midi`) : ce n'est pas un créneau de tirage, « changer » ne s'y applique pas.
+   */
+  retenu: Suggestion | null;
+  /**
+   * Deux propositions au plus ; moins, voire aucune, quand les filtres réduisent trop le choix.
+   *
+   * Elles sont calculées même quand un plat est retenu : l'écran ne les montre pas alors, mais
+   * « changer d'avis » doit les retrouver sans que la journée entière soit rebattue.
+   */
   recipes: Suggestion[];
 }
 
@@ -162,6 +174,21 @@ export interface RecipeOptions {
   excluded?: Exclusion[];
   /** nombre de « changer » demandés, par créneau */
   offsets?: Record<string, number>;
+  /**
+   * Le jour, `yyyy-mm-dd`. Il entre dans la graine du tirage : mêmes propositions du matin au
+   * soir, d'autres le lendemain.
+   *
+   * Passé par l'appelant, comme `now` partout ailleurs dans le métier — ce module ne lit aucune
+   * horloge. Absent, le tirage ne dépend que du profil.
+   */
+  jour?: string;
+  /**
+   * Les plats mis au menu, par repas : la clé du repas, le slug de la recette.
+   *
+   * Le type est celui de `ChoixDuJour` (`storage.ts`), redit ici sous sa forme nue : `storage.ts`
+   * importe déjà ce module, et l'importer en retour fermerait le cycle.
+   */
+  retenus?: Partial<Record<CleRepas, string>>;
 }
 
 /**
@@ -257,14 +284,19 @@ function melange<T>(list: T[], seed: number): T[] {
 }
 
 /**
- * Graine du tirage, dérivée du profil seul.
+ * Graine du tirage, dérivée du profil et du jour.
  *
- * Volontairement stable : le rendu serveur et le premier rendu client doivent tomber sur les mêmes
- * recettes, sinon React signale une divergence d'hydratation. Ce qui varie d'un clic à l'autre,
- * ce sont les décalages de `offsets`, appliqués côté client.
+ * Stable à l'intérieur d'une journée : deux rendus du même écran doivent tomber sur les mêmes
+ * recettes, et ce qui varie d'un clic à l'autre, ce sont les décalages de `offsets`.
+ *
+ * Le jour y est entré avec le menu. Tant que la carte n'était qu'un tirage, le profil suffisait ;
+ * depuis qu'on y compose sa journée et que le menu repart chaque matin, une graine sans date
+ * reproposait chaque matin les six mêmes plats. Le pré-rendu n'en souffre pas : « Manger » n'a pas
+ * de profil à la compilation, donc aucune proposition dans le fichier livré.
  */
-function graine(m: Metrics, goal: GoalKey): number {
-  return hash(`${Math.round(m.target)}-${Math.round(m.poids)}-${goal}`);
+function graine(m: Metrics, goal: GoalKey, jour: string | undefined): number {
+  const profil = `${Math.round(m.target)}-${Math.round(m.poids)}-${goal}`;
+  return hash(jour ? `${profil}-${jour}` : profil);
 }
 
 /**
@@ -356,15 +388,36 @@ export function buildRecipeSuggestions(
 ): MealSuggestions[] {
   const excluded = options.excluded ?? [];
   const offsets = options.offsets ?? {};
-  const base = graine(m, goal);
+  const base = graine(m, goal, options.jour);
 
   // Les bases sont suivies par moment de la journée, pas globalement : un smoothie au petit
   // déjeuner n'a aucune raison d'interdire une salade de lentilles le soir.
   const usedBases: Record<Slot, Set<Base>> = { matin: new Set(), plat: new Set() };
   const usedSlugs = new Set<string>();
 
+  /**
+   * Les plats mis au menu passent avant tout tirage, pour les trois repas d'un coup.
+   *
+   * Un plat retenu pour le dîner pèse ainsi déjà sur les propositions du déjeuner : son ingrédient
+   * dominant est tenu pour servi, et lui-même n'est reproposé nulle part. Traités repas par repas,
+   * le saumon retenu le soir n'aurait pas empêché un autre poisson de sortir à midi.
+   *
+   * Seul ce qui ne peut pas s'afficher est ignoré : une recette inconnue, un moment qui ne va pas
+   * avec le repas, un plat qu'un filtre écarte. Le plancher de densité et la règle de variété, eux,
+   * gardent ce que l'application propose — pas ce que l'utilisateur a choisi.
+   */
+  const retenus = new Map<CleRepas, Recipe>();
+  for (const repas of REPAS) {
+    const plat = plats.find((r) => r.slug === options.retenus?.[repas.cle]);
+    if (!plat || plat.slot !== repas.slot || !autorisee(plat, excluded)) continue;
+    retenus.set(repas.cle, plat);
+    usedSlugs.add(plat.slug);
+    usedBases[repas.slot].add(plat.base);
+  }
+
   return REPAS.map((repas) => {
     const budget = budgetDuRepas(m, repas.cle);
+    const retenu = retenus.get(repas.cle);
     const seen = usedBases[repas.slot];
     const pool = tirage(
       plats.filter((r) => r.slot === repas.slot && autorisee(r, excluded)),
@@ -396,6 +449,7 @@ export function buildRecipeSuggestions(
       cle: repas.cle,
       name: repas.nom,
       budget,
+      retenu: retenu ? toSuggestion(retenu, budget, repas.cle, repas.cle) : null,
       recipes: picked.map((r, i) => toSuggestion(r, budget, repas.cle, `${repas.cle}-${i}`)),
     };
   });

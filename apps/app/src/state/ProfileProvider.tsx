@@ -14,23 +14,28 @@ import { nombreSaisi } from '@vitae/core/format';
 
 import { type CleCible, computeMetrics, type Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
-import { ageFrom, isWeightStale } from '@vitae/core/date';
+import { ageFrom, isWeightStale, todayISO } from '@vitae/core/date';
 import {
+  choisirPlat as choisir,
+  type EcritureMenu,
   type EcriturePesees,
   type EcritureProfil,
   effacerDonnees,
   enregistrerPesee,
   enregistrerProfil,
+  libererPlat as liberer,
   modifierProfil,
   restaurerDonnees,
   supprimerPesee as supprimer,
 } from '@vitae/core/donnees';
-import type { Exclusion } from '@vitae/core/recipes';
+import type { CleRepas, Exclusion } from '@vitae/core/recipes';
 import type { Sauvegarde } from '@vitae/core/sauvegarde';
 import type { StaleWeight } from '@vitae/core/state';
 import {
+  type ChoixDuJour,
   datePoids,
   loadLu,
+  loadMenu,
   loadProfile,
   loadSuivi,
   marquerLue,
@@ -49,6 +54,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
 import { LECTURE_IMMEDIATE, nativeProfileStore, surChangementExterne } from '@/lib/store';
 
 // Avant tout rendu : `loadProfile()` dans l'initialisation d'état ci-dessous en dépend.
@@ -64,13 +70,42 @@ interface Donnees {
   pesees: Pesee[];
   /** les notions du cours déjà lues */
   lu: string[];
+  /**
+   * Le menu, et le jour pour lequel il vaut.
+   *
+   * Les deux vont ensemble : un plat choisi n'a de sens que pour sa journée, et l'application peut
+   * rester ouverte par-dessus minuit. C'est en comparant ce jour à la date du moment que l'on sait
+   * qu'il faut repartir d'un menu vide (voir `verifierLeJour`).
+   */
+  menu: { jour: string; choix: ChoixDuJour };
 }
 
-const VIDE: Donnees = { profile: null, nonEnregistre: false, pesees: [], lu: [] };
+/**
+ * L'état d'avant toute lecture — celui du pré-rendu, et du premier rendu du navigateur.
+ *
+ * Une fonction et non une constante : le jour doit être celui où l'on rend, pas celui où le
+ * module a été chargé.
+ */
+function vide(): Donnees {
+  return {
+    profile: null,
+    nonEnregistre: false,
+    pesees: [],
+    lu: [],
+    menu: { jour: todayISO(), choix: {} },
+  };
+}
 
 /** Tout ce qui est persisté, lu d'un bloc pour n'ouvrir le stockage qu'une fois. */
 function lire(): Donnees {
-  return { profile: loadProfile(), nonEnregistre: false, pesees: loadSuivi(), lu: loadLu() };
+  const jour = todayISO();
+  return {
+    profile: loadProfile(),
+    nonEnregistre: false,
+    pesees: loadSuivi(),
+    lu: loadLu(),
+    menu: { jour, choix: loadMenu(jour) },
+  };
 }
 
 interface ProfileValue {
@@ -106,6 +141,14 @@ interface ProfileValue {
    */
   coursRepousse: boolean;
   repousserCours: () => void;
+  /** le plat retenu pour chaque repas de `jourDuMenu` : la clé du repas, le slug de la recette */
+  menu: ChoixDuJour;
+  /** le jour pour lequel `menu` vaut, et qui sème le tirage des propositions */
+  jourDuMenu: string;
+  choisirPlat: (repas: CleRepas, slug: string) => void;
+  libererPlat: (repas: CleRepas) => void;
+  /** à appeler quand un écran qui montre le menu revient au premier plan ; sans effet le même jour */
+  verifierLeJour: () => void;
   /** rend `false` si l'écriture n'a pas abouti — stockage plein, navigation privée verrouillée */
   ajouterPesee: (pesee: Pesee) => boolean;
   supprimerPesee: (date: string) => void;
@@ -123,8 +166,8 @@ export function useProfile(): ProfileValue {
 }
 
 export default function ProfileProvider({ children }: { children: ReactNode }) {
-  const [{ profile, nonEnregistre, pesees, lu }, setDonnees] = useState<Donnees>(() =>
-    LECTURE_IMMEDIATE ? lire() : VIDE,
+  const [{ profile, nonEnregistre, pesees, lu, menu }, setDonnees] = useState<Donnees>(() =>
+    LECTURE_IMMEDIATE ? lire() : vide(),
   );
   const [targetKey, setTargetKey] = useState<CleCible | null>(null);
   const [coursRepousse, setCoursRepousse] = useState(false);
@@ -137,6 +180,31 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
     // courbe, ou lire les seize notions sans jamais remplir le formulaire.
     if (donnees.profile || donnees.pesees.length || donnees.lu.length) setDonnees(donnees);
   }, []);
+
+  /**
+   * Repart d'un menu neuf quand le jour a changé depuis la dernière lecture.
+   *
+   * Les écrans d'« Aujourd'hui » restent montés d'une visite à l'autre, et un onglet de navigateur
+   * peut rester ouvert trois jours : sans cela, le chili choisi hier resterait « au menu » jusqu'au
+   * prochain lancement, et les propositions du jour ne changeraient pas. Le même jour, l'état est
+   * rendu tel quel — pas de rendu, et surtout pas de relecture qui effacerait un choix que le
+   * stockage a refusé et qui ne vaut que pour la session.
+   */
+  const verifierLeJour = useCallback(() => {
+    setDonnees((avant) => {
+      const jour = todayISO();
+      return avant.menu.jour === jour ? avant : { ...avant, menu: { jour, choix: loadMenu(jour) } };
+    });
+  }, []);
+
+  // Le retour au premier plan — application rouverte, onglet réaffiché — est le moment où un jour
+  // a le plus de chances d'avoir passé. Les écrans le demandent aussi à leur retour de focus.
+  useEffect(() => {
+    const abonnement = AppState.addEventListener('change', (etat) => {
+      if (etat === 'active') verifierLeJour();
+    });
+    return () => abonnement.remove();
+  }, [verifierLeJour]);
 
   // Un autre onglet a écrit : l'afficher ici aussi. Les écritures relisent de toute façon le
   // stockage (voir `donnees.ts`) ; ceci évite de montrer entre-temps une courbe incomplète.
@@ -209,6 +277,21 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       afficherPesees(supprimer(date));
     },
     [afficherPesees],
+  );
+
+  /** Affiche le menu réellement enregistré — ou celui de la session, si le stockage a refusé. */
+  const afficherMenu = useCallback(({ choix }: EcritureMenu) => {
+    setDonnees((avant) => ({ ...avant, menu: { jour: todayISO(), choix } }));
+  }, []);
+
+  const choisirPlat = useCallback(
+    (repas: CleRepas, slug: string) => afficherMenu(choisir(repas, slug)),
+    [afficherMenu],
+  );
+
+  const libererPlat = useCallback(
+    (repas: CleRepas) => afficherMenu(liberer(repas)),
+    [afficherMenu],
   );
 
   /**
@@ -300,6 +383,11 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       oublierNotionLue,
       coursRepousse,
       repousserCours,
+      menu: menu.choix,
+      jourDuMenu: menu.jour,
+      choisirPlat,
+      libererPlat,
+      verifierLeJour,
       ajouterPesee,
       supprimerPesee,
       restaurer,
@@ -321,6 +409,10 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       oublierNotionLue,
       coursRepousse,
       repousserCours,
+      menu,
+      choisirPlat,
+      libererPlat,
+      verifierLeJour,
       ajouterPesee,
       supprimerPesee,
       restaurer,

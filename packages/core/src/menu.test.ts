@@ -10,16 +10,25 @@
  */
 
 import { describe, expect, test } from 'bun:test';
-import { computeMetrics, type Metrics } from './calc';
+import { buildMacros, computeMetrics, type Metrics } from './calc';
 import { kcal } from './format';
 import {
+  choixValides,
+  gesteDuMenu,
+  introMenu,
+  ligneDuPlat,
   lireRepas,
   type Part,
   partDuRepas,
+  phraseCollation,
+  phrasesMenu,
   phrasesPart,
   portionsDeDepart,
   repasPossibles,
+  TEXTES_MENU,
   TEXTES_PART,
+  type TotalMenu,
+  totalDuMenu,
 } from './menu';
 import { buildRecipeSuggestions, platMaison } from './recipes';
 
@@ -164,5 +173,124 @@ describe('la part d’un repas', () => {
     expect(TEXTES_PART.titre).toBe('Votre part');
     expect(TEXTES_PART.portions).toBe('Combien de portions ?');
     expect(TEXTES_PART.invitation.length).toBeGreaterThan(20);
+  });
+});
+
+describe('ce qui reste d’un choix', () => {
+  test('un filtre, une recette disparue ou un mauvais moment libèrent le plat', () => {
+    expect(
+      choixValides({ matin: 'porridge', midi: 'saumon', soir: 'disparue' }, ESSAI, ['poisson']),
+    ).toEqual({ matin: 'porridge' });
+    // Un porridge au dîner ne se lit pas : la clé de repas et le moment de la recette doivent aller ensemble.
+    expect(choixValides({ soir: 'porridge' }, ESSAI, [])).toEqual({});
+    expect(choixValides({ matin: 'chili' }, ESSAI, [])).toEqual({});
+  });
+
+  test('sans filtre et sur des recettes connues, rien ne bouge', () => {
+    const choix = { matin: 'omelette', midi: 'chili', soir: 'tofu' };
+    expect(choixValides(choix, ESSAI, [])).toEqual(choix);
+    expect(choixValides({}, ESSAI, ['vegetarien'])).toEqual({});
+  });
+
+  test('le même plat à midi et le soir reste un choix : c’est celui de l’utilisateur', () => {
+    expect(choixValides({ midi: 'chili', soir: 'chili' }, ESSAI, [])).toEqual({
+      midi: 'chili',
+      soir: 'chili',
+    });
+  });
+});
+
+describe('le total du menu', () => {
+  const m = metriques();
+  const avec = (retenus: Record<string, string>) =>
+    buildRecipeSuggestions(m, 'maintien', ESSAI, { retenus });
+
+  const T: TotalMenu = {
+    kcal: 1420,
+    prot: 96,
+    cibleKcal: 2100,
+    cibleProt: 140,
+    restants: ['soir'],
+  };
+
+  test('rien de retenu : pas de total à annoncer', () => {
+    expect(totalDuMenu(avec({}), m)).toBeNull();
+  });
+
+  test('il additionne les parts retenues, face aux repères de la page', () => {
+    const repas = avec({ midi: 'chili', soir: 'tofu' });
+    const total = totalDuMenu(repas, m);
+    expect(total?.kcal).toBe((repas[1].retenu?.totalKcal ?? 0) + (repas[2].retenu?.totalKcal ?? 0));
+    expect(total?.prot).toBe((repas[1].retenu?.totalProt ?? 0) + (repas[2].retenu?.totalProt ?? 0));
+    expect(total?.cibleKcal).toBe(m.target);
+    expect(total?.cibleProt).toBe(buildMacros(m, { prot: '', fat: '', carb: '' })[0].grams);
+    expect(total?.restants).toEqual(['matin']);
+  });
+
+  test('les phrases du menu', () => {
+    expect(phrasesMenu(T)).toEqual({
+      total: `Votre menu : ${kcal(1420)} kcal sur ${kcal(2100)}, 96 g de protéines sur 140.`,
+      suite: 'Il reste le dîner à choisir.',
+    });
+  });
+
+  test('ce qui reste à choisir se dit dans l’ordre de la journée', () => {
+    expect(phrasesMenu({ ...T, restants: ['matin', 'soir'] }).suite).toBe(
+      'Il reste le petit-déjeuner et le dîner à choisir.',
+    );
+    expect(phrasesMenu({ ...T, restants: ['matin', 'midi'] }).suite).toBe(
+      'Il reste le petit-déjeuner et le déjeuner à choisir.',
+    );
+    expect(phrasesMenu({ ...T, restants: ['midi'] }).suite).toBe('Il reste le déjeuner à choisir.');
+  });
+
+  test('menu complet : plus rien à annoncer, la phrase sur la collation prend le relais', () => {
+    expect(phrasesMenu({ ...T, restants: [] }).suite).toBeNull();
+  });
+
+  test('les libellés des gestes', () => {
+    expect(TEXTES_MENU.choisir).toBe('Choisir');
+    expect(TEXTES_MENU.changer).toBe('Changer');
+    expect(TEXTES_MENU.changerDAvis).toBe('Changer d’avis');
+    expect(TEXTES_MENU.auMenu).toBe('Au menu');
+  });
+
+  // Le libellé du bouton reste court — il tient sur une ligne à 320 px — et c'est la précision,
+  // lue par un lecteur d'écran, qui nomme le repas. L'état se dit à part, en clair.
+  test('le geste de la fiche : court à l’œil, précis à l’oreille', () => {
+    expect(gesteDuMenu('midi', false)).toEqual({
+      etat: null,
+      action: 'Mettre au menu',
+      precision: 'Mettre au menu de ce déjeuner',
+    });
+    expect(gesteDuMenu('soir', true)).toEqual({
+      etat: 'Au menu de ce dîner',
+      action: 'Retirer du menu',
+      precision: 'Retirer du menu de ce dîner',
+    });
+    expect(gesteDuMenu('matin', false).precision).toBe('Mettre au menu de ce petit-déjeuner');
+    expect(gesteDuMenu('matin', false).action.length).toBeLessThanOrEqual(16);
+  });
+});
+
+describe('les textes de la carte du menu', () => {
+  test('l’introduction dit le repère et les deux gestes', () => {
+    const intro = introMenu(2100);
+    expect(intro).toContain(`${kcal(2100)} kcal`);
+    expect(intro).toContain('« Choisir »');
+    expect(intro).toContain('« Changer »');
+  });
+
+  test('un plat se résume en une ligne : sa part, et ce qu’elle apporte', () => {
+    expect(ligneDuPlat(PART)).toBe('1,5 portion · 690 kcal · 52 g de protéines');
+    expect(ligneDuPlat({ ...PART, portions: 2, totalKcal: 1280 })).toBe(
+      `2 portions · ${kcal(1280)} kcal · 52 g de protéines`,
+    );
+  });
+
+  test('la collation : ce que les trois repas laissent', () => {
+    expect(phraseCollation(210)).toBe(
+      'Ces trois repas couvrent environ 90 % de votre journée. Il reste 210 kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.',
+    );
   });
 });

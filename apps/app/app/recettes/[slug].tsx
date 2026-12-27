@@ -6,9 +6,10 @@ import {
   getRecipe,
   getRecipeSlugs,
   photoDe,
+  platsMaison,
   type Recipe,
 } from '@vitae/content';
-import { lireRepas, partDuRepas, repasPossibles } from '@vitae/core/menu';
+import { choixValides, lireRepas, partDuRepas, repasPossibles } from '@vitae/core/menu';
 import type { CleRepas } from '@vitae/core/recipes';
 import { SITE_NAME, SITE_URL } from '@vitae/core/site';
 import { Link, useLocalSearchParams } from 'expo-router';
@@ -93,7 +94,7 @@ export default function RecettePage() {
   const { slug, repas: repasDemande } = useLocalSearchParams<{ slug: string; repas?: string }>();
   const recette = getRecipe(slug ?? '');
   const large = useLarge();
-  const { metrics } = useProfile();
+  const { metrics, profile, menu, choisirPlat, libererPlat } = useProfile();
 
   /**
    * Le repas pour lequel la part est calculée.
@@ -123,6 +124,12 @@ export default function RecettePage() {
   const part = metrics
     ? partDuRepas({ kcal: recette.kcal, prot: recette.proteines }, metrics, repas)
     : null;
+  const auMenu = menu[repas] === recette.slug;
+  // La question est posée à la fonction qui trie le menu enregistré, et non refaite ici : la fiche
+  // ne doit jamais offrir de retenir un plat que « Manger » libérerait à la visite suivante.
+  const permise =
+    choixValides({ [repas]: recette.slug }, platsMaison(), profile?.excluded ?? [])[repas] !==
+    undefined;
   const total = dureeTotale(recette);
   const reperes = [
     { t: 'Préparation', v: `${recette.preparation} min` },
@@ -191,7 +198,14 @@ export default function RecettePage() {
 
         <Prose blocks={recette.introBlocks} className="mb-5" />
 
-        <VotrePart moment={recette.moment} part={part} onRepas={setRepas} />
+        <VotrePart
+          moment={recette.moment}
+          part={part}
+          onRepas={setRepas}
+          auMenu={auMenu}
+          permise={permise}
+          onMenu={() => (auMenu ? libererPlat(repas) : choisirPlat(repas, recette.slug))}
+        />
 
         {/* `key` : une autre recette repart d'un sélecteur vierge et de cases décochées. */}
         <RecetteAtelier key={recette.slug} recette={recette} part={part} />

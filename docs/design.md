@@ -15,7 +15,7 @@ Elle a désormais **un seul niveau**, et un point de départ.
 | | |
 |---|---|
 | **Aujourd'hui** (`/aujourdhui`) | L'écran sur lequel l'application s'ouvre, toujours. Le repère du jour — combien manger —, trois cartes et une ligne qui ouvrent les pages de détail. |
-| **Manger** (`/alimentation`) | Le repère, l'objectif, la fourchette, la répartition, les recettes proposées. |
+| **Manger** (`/alimentation`) | Le repère, l'objectif, la fourchette, la répartition, et le menu du jour : deux recettes proposées par repas, celle qu'on choisit — gardée pour la journée —, et le total de ce qui est choisi face au repère, dit en une phrase. |
 | **Bouger** (`/bouger`) | Le partage du mouvement, puis les deux leviers l'un sous l'autre : le quotidien, les séances. |
 | **Mon poids** (`/poids`) | La dernière pesée, la tendance, le poids visé, la projection. |
 | **D'où viennent mes chiffres** (`/metabolisme`) | La dépense poste par poste, et l'IMC. |

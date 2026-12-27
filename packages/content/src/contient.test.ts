@@ -146,6 +146,21 @@ describe('déclarations d’ingrédients', () => {
     expect(oublis).toEqual([]);
   });
 
+  test('le catalogue et « Manger » lisent les mêmes déclarations', () => {
+    /**
+     * Deux écrans appliquent les filtres, sur deux lectures de `contient` : le catalogue lit le
+     * frontmatter tel quel, « Manger » le lit complété par ce que la base implique — une recette
+     * dont la base est le porc contient du porc sans avoir à le dire. Tant que le frontmatter le
+     * redit quand même, les deux s'accordent ; le jour où une recette s'en remet à sa base, elle
+     * sortirait sous « sans porc » dans le catalogue et pas sur « Manger ».
+     */
+    const complet = new Map(platsMaison().map((p) => [p.slug, [...p.contient].sort()]));
+    const ecarts = RECETTES.filter(
+      (r) => [...r.contient].sort().join() !== complet.get(r.slug)?.join(),
+    ).map((r) => `${r.slug} : déclare [${r.contient}], sa base implique [${complet.get(r.slug)}]`);
+    expect(ecarts).toEqual([]);
+  });
+
   test('le motif attrape ce qu’il doit, et rien de plus', () => {
     expect([...famillesTrouvees(['30 g de parmesan râpé']).keys()]).toEqual(['laitier']);
     expect([...famillesTrouvees(['2 œufs']).keys()]).toEqual(['oeufs']);

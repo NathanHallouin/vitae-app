@@ -328,6 +328,25 @@ describe('recettes proposées', () => {
     expect(journees.size).toBeGreaterThanOrEqual(20);
   });
 
+  test('mêmes propositions tout au long d’un jour, d’autres le lendemain', () => {
+    const m = metricsFor(PROFILS[2], 1, 2, 'maintien');
+    const du = (jour: string) => slugsDe(buildRecipeSuggestions(m, 'maintien', ESSAI, { jour }));
+
+    expect(du('2026-12-27')).toEqual(du('2026-12-27'));
+    // Sept jours de suite ne donnent pas sept fois la même journée : sans le jour dans la graine,
+    // un menu qui repart chaque matin reproposerait chaque matin les mêmes six plats.
+    const semaine = ['27', '28', '29', '30', '31'].map((j) => du(`2026-12-${j}`).join());
+    expect(new Set(semaine).size).toBeGreaterThanOrEqual(4);
+  });
+
+  test('sans jour, le tirage ne dépend que du profil', () => {
+    // Le cas du pré-rendu et des tests : aucune date n'est lue en cachette.
+    const m = metricsFor(PROFILS[2], 1, 2, 'maintien');
+    expect(slugsDe(buildRecipeSuggestions(m, 'maintien', ESSAI))).toEqual(
+      slugsDe(buildRecipeSuggestions(m, 'maintien', ESSAI, {})),
+    );
+  });
+
   test('« changer » propose un autre plat, sans toucher aux cinq autres', () => {
     const m = metricsFor(PROFILS[2], 1, 2, 'seche');
     const avant = buildRecipeSuggestions(m, 'seche', ESSAI);
@@ -371,6 +390,85 @@ describe('recettes proposées', () => {
       }
     }
     expect(retour).toBeGreaterThan(1);
+  });
+});
+
+describe('plats retenus', () => {
+  const m = metricsFor(PROFILS[2], 1, 2, 'maintien');
+
+  test('sans rien de retenu, aucun repas n’a de plat retenu', () => {
+    expect(buildRecipeSuggestions(m, 'maintien', ESSAI).map((r) => r.retenu)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  test('un plat retenu occupe son repas, et n’est proposé nulle part ailleurs', () => {
+    for (let saut = 0; saut < 10; saut++) {
+      const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, {
+        retenus: { midi: 'chili' },
+        offsets: { 'midi-0': saut, 'soir-0': saut, 'soir-1': saut },
+      });
+      expect(repas[1].retenu?.slug).toBe('chili');
+      expect(repas[1].retenu?.repas).toBe('midi');
+      expect(slugsDe(repas)).not.toContain('chili');
+    }
+  });
+
+  test('les portions d’un plat retenu sont celles de son repas', () => {
+    const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, {
+      retenus: { midi: 'chili', soir: 'chili' },
+    });
+    expect(repas[1].retenu?.totalKcal).toBe(Math.round(460 * (repas[1].retenu?.portions ?? 0)));
+    expect(repas[1].budget).toBeGreaterThan(repas[2].budget);
+    expect(repas[2].retenu?.slotKey).toBe('soir');
+  });
+
+  test('la base d’un plat retenu est tenue pour servie', () => {
+    // Le chili (bœuf) est au menu de midi : tant que d'autres bases restent, aucun bœuf le soir,
+    // ni en seconde proposition de midi.
+    for (const jour of ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30']) {
+      const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, {
+        jour,
+        retenus: { midi: 'chili' },
+      });
+      const bases = [...repas[1].recipes, ...repas[2].recipes].map((r) => r.base);
+      expect(bases).not.toContain('boeuf');
+    }
+  });
+
+  test('un plat retenu le soir pèse déjà sur les propositions de midi', () => {
+    for (const jour of ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30']) {
+      const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, {
+        jour,
+        retenus: { soir: 'saumon' },
+      });
+      expect(repas[1].recipes.map((r) => r.base)).not.toContain('poisson');
+    }
+  });
+
+  test('un plat retenu reste au menu même sous le plancher de densité', () => {
+    const seche = metricsFor(PROFILS[2], 1, 2, 'seche');
+    const repas = buildRecipeSuggestions(seche, 'seche', ESSAI, { retenus: { soir: 'dahl' } });
+    expect(repas[2].retenu?.slug).toBe('dahl');
+    // Le garde-fou continue de tenir pour ce qui est proposé.
+    expect(slugsDe(repas)).not.toContain('risotto');
+  });
+
+  test('un slug inconnu, ou d’un autre moment de la journée, est ignoré', () => {
+    const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, {
+      retenus: { midi: 'disparue', soir: 'porridge' },
+    });
+    expect(repas[1].retenu).toBeNull();
+    expect(repas[2].retenu).toBeNull();
+    expect(repas[1].recipes).toHaveLength(2);
+  });
+
+  test('un repas garde ses propositions quand un plat y est retenu', () => {
+    // L'écran ne les montre pas, mais « changer d'avis » doit les retrouver telles quelles.
+    const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, { retenus: { midi: 'chili' } });
+    expect(repas[1].recipes).toHaveLength(2);
   });
 });
 

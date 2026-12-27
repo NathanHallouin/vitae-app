@@ -174,13 +174,19 @@ Sélection, dans `buildRecipeSuggestions()` :
 | Budget du repas | 25 % de l'apport visé au petit-déjeuner, 35 % au déjeuner, 30 % au dîner ; les 10 % restants sont la collation |
 | Filtres | `excluded` écarte les plats concernés ; « Végétarien » couvre aussi le poisson. Enregistré dans le profil |
 | Vivier | en déficit (sèche, recomposition), tout ce qui tient 7 g de protéines pour 100 kcal ; s'il en reste moins de 8, les 8 plus denses — un repas sans proposition serait pire qu'un repas moins dense. Hors déficit, tout ce qui passe les filtres : l'objectif agit par les portions |
-| Tirage | aléatoire dans le vivier, graine dérivée du profil : reproductible d'un rendu à l'autre, sinon le serveur et le client afficheraient deux plats différents |
+| Tirage | aléatoire dans le vivier, graine dérivée du profil **et du jour** : reproductible d'un rendu à l'autre — sinon le serveur et le client afficheraient deux plats différents —, et renouvelé chaque matin |
+| Plats retenus | `retenus` fixe un plat par repas. Il sort seul pour ce repas, à sa part, et sa base compte dans la variété des autres. Il est libéré si un filtre l'écarte, si la recette n'existe plus ou si son moment n'est pas celui du repas ; le plancher de densité et la variété ne le libèrent pas — ce sont des garde-fous sur ce qui est *proposé*, pas sur ce qui est *choisi* |
 | Variété | deux plats par repas, jamais la même base dans un repas ; les bases sont suivies séparément pour le matin et pour les plats. C'est une préférence : si rien d'autre ne reste, un plat de même base sort quand même |
 | « Changer » | `offsets[slotKey]` avance d'un cran dans l'ordre tiré, pour ce créneau seul, et fait le tour. Vit dans l'état du composant, pas dans le profil : c'est le geste d'une visite |
 | Portions | `budget / kcal` arrondi au demi, plafonné à 2 : au-delà, le manque est annoncé plutôt que couvert par une portion démesurée |
 
-La recette est un lien, « changer » un bouton posé à côté : un bouton dans un lien est du HTML
-invalide.
+La recette est un lien, « choisir » et « changer » des boutons posés à côté : un bouton dans un
+lien est du HTML invalide.
+
+Le menu du jour (`packages/core/src/menu.ts`) est ce qui a été retenu : il s'enregistre avec sa date
+(`vitae.v1.menu`) et ne vaut que pour elle — lu un autre jour, il est vide. Son total se dit en une
+phrase face au repère, jamais en jauge : c'est un projet de journée, pas un relevé de ce qui a été
+mangé, et rien n'est gardé des jours passés.
 
 Le mouvement est traité sur deux registres distincts, jamais additionnés dans une même liste.
 

@@ -2,7 +2,15 @@ import { platsMaison } from '@vitae/content';
 import type { Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
 import { kcal } from '@vitae/core/format';
-import { enPortions, phraseManque } from '@vitae/core/menu';
+import {
+  introMenu,
+  ligneDuPlat,
+  phraseCollation,
+  phraseManque,
+  phrasesMenu,
+  TEXTES_MENU,
+  totalDuMenu,
+} from '@vitae/core/menu';
 import { eatingTips } from '@vitae/core/nutrition';
 import {
   buildRecipeSuggestions,
@@ -12,8 +20,8 @@ import {
   type Suggestion,
   snackKcal,
 } from '@vitae/core/recipes';
-import { Link } from 'expo-router';
-import { useState } from 'react';
+import { Link, useFocusEffect } from 'expo-router';
+import { type ReactNode, useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Icon from '@/components/ui/Icon';
 import { Bullet, Card, cx } from '@/components/ui/primitives';
@@ -23,28 +31,49 @@ import { useProfile } from '@/state/ProfileProvider';
 import { usePalette } from '@/theme/palette';
 
 /**
- * Des plats à cuisiner plutôt qu'un menu fabriqué.
+ * Le menu du jour : pour chaque repas, deux propositions, et le plat qu'on en retient.
  *
  * Une liste d'aliments pesés au gramme près se lit bien mais ne se cuisine pas : personne n'ouvre
- * son frigo pour « 145 g de féculent complet cuit ».
+ * son frigo pour « 145 g de féculent complet cuit ». Cette carte propose donc des plats.
  *
- * Toutes les propositions sont des recettes de l'application : rédigées, aux valeurs contrôlées,
- * avec leur écran de cuisine. Cette carte a longtemps complété par des recherches sur des sites
- * extérieurs ; elles ne sortaient plus pour aucun profil et sont parties. Ce qu'il en reste à
- * savoir : quand les filtres ne laissent rien pour un repas, plus rien ne comble, et la carte le
- * dit en une phrase plutôt que de montrer un repas vide.
+ * Elle n'a longtemps fait que tirer au sort, et oubliait tout dès qu'on quittait la page : revenir
+ * dix minutes plus tard, c'était retrouver les propositions de départ, et rien ne disait ce que
+ * deux plats mis bout à bout représentaient. « Choisir » fixe un plat pour la journée — il est
+ * enregistré avec sa date —, et le total de ce qui est choisi se lit face au repère.
  *
- * Les décalages de « changer » vivent dans l'état du composant, pas dans le profil : c'est le
- * geste d'une visite, pas une préférence à retenir. Les filtres, eux, sont enregistrés.
+ * Ce total est une phrase, jamais une jauge : le menu est un projet de journée, pas un relevé de
+ * ce qui a été mangé. Rien ne se remplit, et rien n'est gardé des jours passés.
+ *
+ * Toutes les propositions sont des recettes de l'application. Quand les filtres ne laissent rien
+ * pour un repas, plus rien ne comble : la carte le dit en une phrase.
+ *
+ * Les décalages de « changer » vivent dans l'état du composant, pas dans le stockage : c'est le
+ * geste d'une visite. Les filtres et le menu, eux, sont enregistrés.
  */
 export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal: GoalKey }) {
-  const { profile, setExcluded } = useProfile();
+  const { profile, setExcluded, menu, jourDuMenu, choisirPlat, libererPlat, verifierLeJour } =
+    useProfile();
   const [offsets, setOffsets] = useState<Record<string, number>>({});
 
+  // Cet écran reste monté d'une visite à l'autre : y revenir après minuit doit repartir d'un menu
+  // neuf et de nouvelles propositions.
+  useFocusEffect(
+    useCallback(() => {
+      verifierLeJour();
+    }, [verifierLeJour]),
+  );
+
   const excluded = profile?.excluded ?? [];
-  const meals = buildRecipeSuggestions(metrics, goal, platsMaison(), { excluded, offsets });
+  const meals = buildRecipeSuggestions(metrics, goal, platsMaison(), {
+    excluded,
+    offsets,
+    jour: jourDuMenu,
+    retenus: menu,
+  });
+  const total = totalDuMenu(meals, metrics);
+  const phrases = total ? phrasesMenu(total) : null;
   const tips = eatingTips(metrics);
-  const collation = snackKcal(metrics);
+  const collation = phraseCollation(snackKcal(metrics));
 
   const basculer = (key: Exclusion) => {
     setExcluded(excluded.includes(key) ? excluded.filter((e) => e !== key) : [...excluded, key]);
@@ -57,11 +86,9 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
 
   return (
     <Card className="px-5 py-5">
-      <TitreCarte className="mb-1">Des recettes pour ces repères</TitreCarte>
+      <TitreCarte className="mb-1">{TEXTES_MENU.titre}</TitreCarte>
       <Text className="font-sans mb-5 text-base leading-[22px] text-muted">
-        Nos recettes, choisies pour tomber près de vos {kcal(metrics.target)} kcal et de vos besoins
-        en protéines, sans jamais servir deux fois le même ingrédient dans la journée. Touchez-en
-        une pour l’ouvrir, ou « changer » pour une autre proposition.
+        {introMenu(metrics.target)}
       </Text>
 
       <View accessibilityLabel="Filtrer les ingrédients" className="mb-5 flex-row flex-wrap gap-2">
@@ -105,18 +132,35 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
               </Text>
             </View>
 
-            {meal.recipes.length === 0 ? (
+            {meal.retenu ? (
+              <Plat plat={meal.retenu} auMenu>
+                <Geste
+                  label={TEXTES_MENU.changerDAvis}
+                  precision={`retirer « ${meal.retenu.title} » du menu`}
+                  onPress={() => libererPlat(meal.cle)}
+                />
+              </Plat>
+            ) : meal.recipes.length === 0 ? (
               <Text className="font-sans text-small leading-[20px] text-muted">
                 {REPAS_SANS_RECETTE}
               </Text>
             ) : (
               <View className="gap-3">
-                {meal.recipes.map((recipe) => (
-                  <Proposition
-                    key={recipe.slotKey}
-                    recipe={recipe}
-                    onChange={() => changer(recipe.slotKey)}
-                  />
+                {meal.recipes.map((plat) => (
+                  <Plat key={plat.slotKey} plat={plat}>
+                    <Geste
+                      fort
+                      label={TEXTES_MENU.choisir}
+                      precision={`mettre « ${plat.title} » au menu`}
+                      onPress={() => choisirPlat(meal.cle, plat.slug)}
+                    />
+                    <Geste
+                      icone
+                      label={TEXTES_MENU.changer}
+                      precision={`proposer un autre plat à la place de « ${plat.title} »`}
+                      onPress={() => changer(plat.slotKey)}
+                    />
+                  </Plat>
                 ))}
               </View>
             )}
@@ -124,10 +168,26 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
         ))}
       </View>
 
-      <Text className="font-sans mt-5 text-small leading-[22px] text-muted">
-        Ces trois repas couvrent environ 90 % de votre journée. Il reste {kcal(collation)} kcal pour
-        une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.
-      </Text>
+      {/* Le total n'apparaît qu'une fois un plat choisi : « 0 kcal sur 2 100 » se lirait comme un
+          compteur à remplir. Tant qu'il reste un repas à choisir, la phrase le dit ; menu complet,
+          c'est la collation qui prend la suite. */}
+      {phrases ? (
+        <View className="mt-5 rounded-control bg-surface2 px-[14px] py-3">
+          <Text
+            style={{ fontVariant: ['tabular-nums'] }}
+            className="text-base font-sans-medium leading-[22px] text-ink"
+          >
+            {phrases.total}
+          </Text>
+          <Text className="font-sans mt-[2px] text-small leading-[20px] text-muted">
+            {phrases.suite ?? collation}
+          </Text>
+        </View>
+      ) : null}
+
+      {phrases && !phrases.suite ? null : (
+        <Text className="font-sans mt-5 text-small leading-[22px] text-muted">{collation}</Text>
+      )}
 
       <View className="mt-5 gap-[10px]">
         {tips.map((tip) => (
@@ -139,58 +199,110 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
 }
 
 /**
- * Une proposition : la recette, qui est un lien, et « changer », qui est un bouton posé à côté.
+ * Un plat : la recette, qui est un lien, et ses gestes, qui sont des boutons posés à côté.
  *
- * À côté et non dedans. La carte entière ouvrait la recette et portait le bouton en son sein, deux
+ * À côté et non dedans. La carte entière ouvrait la recette et portait un bouton en son sein, deux
  * `Pressable` imbriqués : sur le site, cela donnait un contrôle dans un lien, que le HTML interdit
  * et qu'un lecteur d'écran annonce mal. Et le lien n'en était pas un — un `Pressable` qui appelle
  * le routeur sort en `<div>`, sans adresse à copier ni clic milieu (voir `docs/pieges.md`).
+ *
+ * Le repas voyage dans l'adresse : la fiche s'ouvre sur la part de ce repas-ci, et non sur celle
+ * du déjeuner par défaut.
  */
-function Proposition({ recipe, onChange }: { recipe: Suggestion; onChange: () => void }) {
+function Plat({
+  plat,
+  auMenu = false,
+  children,
+}: {
+  plat: Suggestion;
+  auMenu?: boolean;
+  children: ReactNode;
+}) {
   const palette = usePalette();
-  const manque = phraseManque(recipe.missingKcal);
+  const manque = phraseManque(plat.missingKcal);
 
   return (
-    <View className="gap-[10px] rounded-control border border-line p-[14px]">
-      {/* Le repas voyage dans l'adresse : la fiche s'ouvre sur la part de ce repas-ci, et non sur
-          celle du déjeuner par défaut. */}
-      <Link href={versRoute(`/recettes/${recipe.slug}?repas=${recipe.repas}`)} asChild>
+    <View
+      className={cx(
+        'gap-[10px] rounded-control border p-[14px]',
+        // Le plat choisi se distingue des propositions par son fond, et pas seulement par sa coche :
+        // c'est l'état de la journée, il doit se lire d'un coup d'œil en faisant défiler la page.
+        auMenu ? 'border-primary-ink bg-primary-tint' : 'border-line',
+      )}
+    >
+      <Link href={versRoute(`/recettes/${plat.slug}?repas=${plat.repas}`)} asChild>
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`${recipe.title} — ouvrir la recette`}
+          accessibilityLabel={`${plat.title}${auMenu ? `, ${TEXTES_MENU.auMenu.toLowerCase()}` : ''} — ouvrir la recette`}
           className="gap-[6px] active:opacity-70"
         >
+          {auMenu ? (
+            <View className="flex-row items-center gap-[6px]">
+              <Icon name="coche" size={14} color={palette.primaryInk} />
+              <Text className="text-caption font-sans-medium text-primary-ink">
+                {TEXTES_MENU.auMenu}
+              </Text>
+            </View>
+          ) : null}
+
           <Text className="text-base font-sans-medium leading-[20px] text-primary-ink">
-            {recipe.title}
+            {plat.title}
           </Text>
 
           <Text
             style={{ fontVariant: ['tabular-nums'] }}
-            className="font-sans text-small text-muted"
+            className={cx('font-sans text-small', auMenu ? 'text-primary-ink' : 'text-muted')}
           >
-            environ {kcal(recipe.kcal)} kcal · {recipe.prot} g de protéines par portion
+            {ligneDuPlat(plat)}
           </Text>
 
-          {recipe.portions !== 1 ? (
-            <Text className="font-sans text-caption text-muted2">
-              Comptez {enPortions(recipe.portions)} pour ce repas, soit {kcal(recipe.totalKcal)}{' '}
-              kcal et {recipe.totalProt} g de protéines.
+          {manque ? (
+            <Text
+              className={cx('font-sans text-caption', auMenu ? 'text-primary-ink' : 'text-muted2')}
+            >
+              {manque}
             </Text>
           ) : null}
-
-          {manque ? <Text className="font-sans text-caption text-muted2">{manque}</Text> : null}
         </Pressable>
       </Link>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Proposer un autre plat à la place de « ${recipe.title} »`}
-        onPress={onChange}
-        className="flex-row items-center gap-[6px] self-start rounded-full border border-line bg-surface px-[10px] py-[5px] active:border-primary-ink"
-      >
-        <Icon name="rotation" size={13} color={palette.muted} />
-        <Text className="text-caption font-sans-medium text-muted">Changer</Text>
-      </Pressable>
+      <View className="flex-row flex-wrap gap-2">{children}</View>
     </View>
+  );
+}
+
+/** Un geste sur un plat. Le libellé est court ; la précision dit au lecteur d'écran sur quel plat. */
+function Geste({
+  label,
+  precision,
+  onPress,
+  fort = false,
+  icone = false,
+}: {
+  label: string;
+  precision: string;
+  onPress: () => void;
+  /** le geste principal de la carte */
+  fort?: boolean;
+  icone?: boolean;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label} : ${precision}`}
+      onPress={onPress}
+      className={cx(
+        'flex-row items-center gap-[6px] rounded-full border bg-surface px-3 py-[6px] active:border-primary-ink',
+        fort ? 'border-primary-ink' : 'border-line',
+      )}
+    >
+      {icone ? <Icon name="rotation" size={13} color={palette.muted} /> : null}
+      <Text
+        className={cx('text-caption font-sans-medium', fort ? 'text-primary-ink' : 'text-muted')}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }
