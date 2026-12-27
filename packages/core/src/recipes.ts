@@ -189,6 +189,11 @@ export interface RecipeOptions {
    * importe déjà ce module, et l'importer en retour fermerait le cycle.
    */
   retenus?: Partial<Record<CleRepas, string>>;
+  /**
+   * Les slugs des recettes gardées. Elles sont proposées avant les autres, à garde-fous égaux :
+   * ni un filtre, ni le plancher de densité, ni la règle de variété ne cèdent devant elles.
+   */
+  favoris?: string[];
 }
 
 /**
@@ -369,6 +374,15 @@ function tirage(candidats: Recipe[], goal: GoalKey): Recipe[] {
   return [...candidats].sort((a, b) => densite(b) - densite(a)).slice(0, VARIETE_MIN);
 }
 
+/** Les recettes gardées d'abord, sans toucher à l'ordre tiré de part et d'autre. */
+function favorisDAbord(plats: Recipe[], favoris: Set<string>): Recipe[] {
+  if (favoris.size === 0) return plats;
+  return [
+    ...plats.filter((r) => favoris.has(r.slug)),
+    ...plats.filter((r) => !favoris.has(r.slug)),
+  ];
+}
+
 /**
  * Deux plats par repas, jamais deux fois le même ingrédient dominant dans la journée.
  *
@@ -388,6 +402,7 @@ export function buildRecipeSuggestions(
 ): MealSuggestions[] {
   const excluded = options.excluded ?? [];
   const offsets = options.offsets ?? {};
+  const favoris = new Set(options.favoris ?? []);
   const base = graine(m, goal, options.jour);
 
   // Les bases sont suivies par moment de la journée, pas globalement : un smoothie au petit
@@ -435,7 +450,16 @@ export function buildRecipeSuggestions(
       // préférence et non un filtre, pour ne jamais rendre un repas incomplet quand les filtres
       // réduisent fort le catalogue.
       const varie = (r: Recipe) => !seen.has(r.base) && !picked.some((p) => p.base === r.base);
-      const ordre = [...libres.filter(varie), ...libres.filter((r) => !varie(r))];
+      // Les recettes gardées passent devant, mais **à l'intérieur** de chaque rang : la variété
+      // reste la première préférence, et le vivier a déjà appliqué les filtres et le plancher de
+      // densité. Garder une recette dit « j'aime », pas « passez outre ».
+      const ordre = [
+        ...favorisDAbord(libres.filter(varie), favoris),
+        ...favorisDAbord(
+          libres.filter((r) => !varie(r)),
+          favoris,
+        ),
+      ];
 
       // « Changer » avance d'un rang, et fait le tour : au bout de la liste il ramène au début
       // plutôt que de vider le créneau, qui se retrouvait sans proposition après quelques pressions.

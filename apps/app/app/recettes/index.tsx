@@ -6,6 +6,7 @@ import {
   getAllRecipes,
   nombreDePhotos,
 } from '@vitae/content';
+import { TEXTES_FAVORIS } from '@vitae/core/menu';
 import { SITE_URL } from '@vitae/core/site';
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -14,12 +15,15 @@ import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
 import FiltresRecettes from '@/components/recette/FiltresRecettes';
 import VisuelRecette from '@/components/recette/VisuelRecette';
+import Icon from '@/components/ui/Icon';
 import IllustrationAucuneRecette from '@/components/ui/illustrations/IllustrationAucuneRecette';
 import IllustrationRecettes from '@/components/ui/illustrations/IllustrationRecettes';
 import Page, { useColumns, useLarge } from '@/components/ui/Page';
 import { Button, Card } from '@/components/ui/primitives';
 import Titre from '@/components/ui/Titre';
 import { metadonnees } from '@/lib/metadonnees';
+import { useProfile } from '@/state/ProfileProvider';
+import { usePalette } from '@/theme/palette';
 
 const SEO: SeoProps = {
   title: 'Recettes équilibrées, avec leurs calories et leurs protéines',
@@ -65,7 +69,29 @@ export default function RecettesIndex() {
    * photos par sept reste donc payant tout de suite, sans que le catalogue en pâtisse.
    */
   const photosCompletes = nombreDePhotos() >= toutes.length;
-  const [criteres, setCriteres] = useState<Criteres>({});
+  const [saisis, setCriteres] = useState<Criteres>({});
+  const { favoris } = useProfile();
+  const palette = usePalette();
+
+  /**
+   * Les critères saisis, plus ce que l'appareil sait : les recettes gardées.
+   *
+   * Elles passent en tête de la liste, et « Mes recettes » ne montre qu'elles. Rien de cela n'est
+   * dans le fichier livré : au pré-rendu et au premier rendu du navigateur la liste est vide, et
+   * les soixante-deux recettes sortent dans l'ordre du catalogue.
+   *
+   * « Mes recettes » est déduit et non rangé tel quel : oublier sa dernière recette gardée pendant
+   * que la pastille est active la ferait disparaître en laissant la page vide, sans rien pour la
+   * décocher. Sans recette gardée, le critère ne vaut donc plus.
+   */
+  const criteres = useMemo<Criteres>(
+    () => ({
+      ...saisis,
+      favoris,
+      seulementFavoris: Boolean(saisis.seulementFavoris) && favoris.length > 0,
+    }),
+    [saisis, favoris],
+  );
 
   const recettes = useMemo(() => chercherRecettes(toutes, criteres), [toutes, criteres]);
 
@@ -103,6 +129,7 @@ export default function RecettesIndex() {
           onChange={setCriteres}
           resultats={recettes.length}
           total={toutes.length}
+          gardees={favoris.length}
         />
 
         {recettes.length === 0 ? (
@@ -165,6 +192,18 @@ export default function RecettesIndex() {
                         >
                           {r.titre}
                         </Titre>
+                        {/* Une marque, pas un bouton : la carte entière est un lien, et un
+                            contrôle dans un lien est du HTML invalide. On garde et on oublie
+                            depuis la fiche. Le mot accompagne le cœur — le lien se lit « …,
+                            Gardée » — et la marque ne repose pas sur la seule couleur. */}
+                        {favoris.includes(r.slug) ? (
+                          <View className="mb-2 flex-row items-center gap-[5px]">
+                            <Icon name="coeur" size={13} color={palette.primaryInk} />
+                            <Text className="text-caption font-sans-medium text-primary-ink">
+                              {TEXTES_FAVORIS.gardee}
+                            </Text>
+                          </View>
+                        ) : null}
                         <Text className="font-sans mb-3 flex-1 text-small leading-[19px] text-muted">
                           {r.description}
                         </Text>

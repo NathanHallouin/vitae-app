@@ -16,12 +16,21 @@ export default function OptionButton({
   children,
   className,
   accessibilityLabel,
+  ajustee = false,
 }: {
   selected: boolean;
   onPress: () => void;
   children: ReactNode;
   className?: string;
   accessibilityLabel?: string;
+  /**
+   * Prend la largeur de son contenu plutôt que celle de son parent : une pastille dans une rangée,
+   * et non une ligne dans une pile.
+   *
+   * Une enveloppe à la taille du contenu ne suffit pas à l'obtenir : l'option choisie, dont la
+   * bordure s'épaissit, y perdait deux points de large et son libellé passait à la ligne.
+   */
+  ajustee?: boolean;
   /**
    * Sans effet ici : il n'y a pas de clavier à écouter sur un téléphone.
    *
@@ -41,7 +50,7 @@ export default function OptionButton({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       className={cx(
-        'w-full rounded-control',
+        ajustee ? 'rounded-full' : 'w-full rounded-control',
         // Bordure épaissie sur l'option choisie, et marge négative d'un point pour compenser :
         // sans elle, la ligne choisie grandirait d'un pixel et ferait sauter tout le groupe. Deux
         // points plutôt qu'un parce que sur le gris-violet de la refonte, le fond `primaryTint`

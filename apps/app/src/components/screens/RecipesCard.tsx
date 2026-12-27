@@ -51,8 +51,16 @@ import { usePalette } from '@/theme/palette';
  * geste d'une visite. Les filtres et le menu, eux, sont enregistrés.
  */
 export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal: GoalKey }) {
-  const { profile, setExcluded, menu, jourDuMenu, choisirPlat, libererPlat, verifierLeJour } =
-    useProfile();
+  const {
+    profile,
+    setExcluded,
+    menu,
+    jourDuMenu,
+    choisirPlat,
+    libererPlat,
+    verifierLeJour,
+    favoris,
+  } = useProfile();
   const [offsets, setOffsets] = useState<Record<string, number>>({});
 
   // Cet écran reste monté d'une visite à l'autre : y revenir après minuit doit repartir d'un menu
@@ -69,6 +77,7 @@ export default function RecipesCard({ metrics, goal }: { metrics: Metrics; goal:
     offsets,
     jour: jourDuMenu,
     retenus: menu,
+    favoris,
   });
   const total = totalDuMenu(meals, metrics);
   const phrases = total ? phrasesMenu(total) : null;

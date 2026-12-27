@@ -22,6 +22,7 @@
 import {
   lirePesees,
   lireSecours,
+  loadFavoris,
   loadLu,
   loadProfile,
   loadSuivi,
@@ -45,6 +46,14 @@ export interface Sauvegarde {
    * pour un champ facultatif condamnerait des fichiers parfaitement lisibles.
    */
   lu: string[];
+  /**
+   * Les recettes gardées.
+   *
+   * Arrivées comme `lu`, après la version 1 et sans la faire monter : un fichier d'avant se relit
+   * avec une liste vide. Le menu du jour et la liste de courses, eux, ne sont pas sauvegardés — ce
+   * sont des choses de la semaine, périmées bien avant qu'on ait besoin du fichier.
+   */
+  favoris: string[];
 }
 
 /**
@@ -63,6 +72,7 @@ export function construireSauvegarde(
   exporteLe: string,
   lu: string[] = [],
   secours: string[] = [],
+  favoris: string[] = [],
 ): string {
   return `${JSON.stringify(
     {
@@ -72,6 +82,7 @@ export function construireSauvegarde(
       profil,
       pesees,
       lu,
+      favoris,
       // Seulement s'il y en a : le cas ordinaire n'a pas à porter un champ qui inquiète.
       ...(secours.length ? { secours } : {}),
     },
@@ -87,7 +98,14 @@ export function construireSauvegarde(
  * c'est justement le moment où quelqu'un veut mettre ses pesées à l'abri.
  */
 export function sauvegarderLeStockage(exporteLe: string): string {
-  return construireSauvegarde(loadProfile(), loadSuivi(), exporteLe, loadLu(), lireSecours());
+  return construireSauvegarde(
+    loadProfile(),
+    loadSuivi(),
+    exporteLe,
+    loadLu(),
+    lireSecours(),
+    loadFavoris(),
+  );
 }
 
 /** Dit quand la restauration n'a pas pu s'écrire — et que rien n'a été touché. */
@@ -136,19 +154,26 @@ export function lireSauvegarde(texte: string): Lecture {
 
   const pesees = Array.isArray(s.pesees) ? lirePesees(s.pesees) : [];
   const profil = lireProfilDeSauvegarde(s.profil);
-  const lu = parseLu(typeof s.lu === 'undefined' ? null : JSON.stringify(s.lu));
+  const lu = listeDeSlugs(s.lu);
+  const favoris = listeDeSlugs(s.favoris);
 
-  // Les notions lues ne suffisent pas à justifier une restauration : c'est un confort, pas une
-  // donnée qu'on redoute de perdre. Un fichier qui ne contiendrait qu'elles reste un fichier vide.
+  // Ni les notions lues ni les recettes gardées ne suffisent à justifier une restauration : ce
+  // sont des conforts, pas des données qu'on redoute de perdre. Un fichier qui ne contiendrait
+  // qu'elles reste un fichier vide.
   if (!profil && pesees.length === 0) {
     return { ok: false, message: 'Ce fichier ne contient ni profil ni pesée à restaurer.' };
   }
 
   return {
     ok: true,
-    sauvegarde: { profil, pesees, lu },
+    sauvegarde: { profil, pesees, lu, favoris },
     message: resume(profil !== null, pesees.length),
   };
+}
+
+/** Une liste de slugs lue comme celle du stockage ; un champ absent ou abîmé vaut une liste vide. */
+function listeDeSlugs(valeur: unknown): string[] {
+  return parseLu(typeof valeur === 'undefined' ? null : JSON.stringify(valeur));
 }
 
 /**

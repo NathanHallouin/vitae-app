@@ -45,6 +45,10 @@ export interface Criteres {
   /** durée totale maximale, en minutes */
   dureeMax?: number | null;
   tri?: Tri;
+  /** les slugs des recettes gardées : elles passent en tête, sans rien filtrer */
+  favoris?: string[];
+  /** « Mes recettes » : ne montrer que les recettes gardées */
+  seulementFavoris?: boolean;
 }
 
 /**
@@ -109,8 +113,10 @@ function comparer(tri: Tri): (a: Recipe, b: Recipe) => number {
 export function chercherRecettes(recettes: Recipe[], criteres: Criteres = {}): Recipe[] {
   const { texte = '', moment = null, exclusions = [], dureeMax = null, tri = 'recent' } = criteres;
   const termes = mots(texte);
+  const gardees = new Set(criteres.favoris ?? []);
 
   const retenues = recettes.filter((r) => {
+    if (criteres.seulementFavoris && !gardees.has(r.slug)) return false;
     if (moment && r.moment !== moment) return false;
     if (dureeMax !== null && dureeTotale(r) > dureeMax) return false;
     if (!respecteExclusions(r.contient, exclusions)) return false;
@@ -121,7 +127,14 @@ export function chercherRecettes(recettes: Recipe[], criteres: Criteres = {}): R
     return termes.every((m) => texteRecette.includes(m));
   });
 
-  return retenues.sort(comparer(tri));
+  const classees = retenues.sort(comparer(tri));
+  if (gardees.size === 0) return classees;
+  // Les recettes gardées d'abord, chacun des deux groupes dans le classement demandé : on cherche
+  // d'abord parmi ce qu'on connaît, et le tri continue de vouloir dire quelque chose.
+  return [
+    ...classees.filter((r) => gardees.has(r.slug)),
+    ...classees.filter((r) => !gardees.has(r.slug)),
+  ];
 }
 
 /** Y a-t-il au moins un critère actif ? Sert à proposer « tout effacer » et à expliquer un vide. */
@@ -130,6 +143,7 @@ export function aDesCriteres(criteres: Criteres): boolean {
     criteres.texte?.trim() ||
       criteres.moment ||
       criteres.dureeMax ||
+      criteres.seulementFavoris ||
       (criteres.exclusions?.length ?? 0) > 0,
   );
 }

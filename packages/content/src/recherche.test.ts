@@ -130,6 +130,42 @@ describe('classement', () => {
   });
 });
 
+describe('les recettes gardées', () => {
+  const duree = (r: (typeof TOUTES)[number]) => r.preparation + r.cuisson;
+  const LENT = [...TOUTES].sort((a, b) => duree(b) - duree(a))[0];
+
+  test('passent en tête du catalogue, quel que soit le classement', () => {
+    const r = chercherRecettes(TOUTES, { tri: 'rapide', favoris: [LENT.slug] });
+    expect(r[0].slug).toBe(LENT.slug);
+    expect(r).toHaveLength(TOUTES.length);
+    // Le reste garde son classement : seule la tête change.
+    for (let i = 2; i < r.length; i++) expect(duree(r[i - 1])).toBeLessThanOrEqual(duree(r[i]));
+  });
+
+  test('entre elles, gardent le classement demandé', () => {
+    const favoris = [TOUTES[3].slug, TOUTES[10].slug, TOUTES[20].slug];
+    const r = chercherRecettes(TOUTES, { tri: 'proteines', favoris });
+    const tete = r.slice(0, 3);
+    expect(tete.map((x) => x.slug).sort()).toEqual([...favoris].sort());
+    expect(tete[0].proteines).toBeGreaterThanOrEqual(tete[1].proteines);
+    expect(tete[1].proteines).toBeGreaterThanOrEqual(tete[2].proteines);
+  });
+
+  test('ne passent pas un filtre pour autant', () => {
+    const r = chercherRecettes(TOUTES, { moment: 'matin', favoris: ['chili-con-carne'] });
+    expect(slugs(r)).not.toContain('chili-con-carne');
+  });
+
+  test('« Mes recettes » ne montre qu’elles, et compte comme un critère', () => {
+    expect(
+      chercherRecettes(TOUTES, { favoris: ['chili-con-carne'], seulementFavoris: true }),
+    ).toHaveLength(1);
+    expect(chercherRecettes(TOUTES, { seulementFavoris: true })).toHaveLength(0);
+    expect(aDesCriteres({ seulementFavoris: true })).toBe(true);
+    expect(aDesCriteres({ favoris: ['x'] })).toBe(false);
+  });
+});
+
 describe('présence de critères', () => {
   test('rien de coché', () => {
     expect(aDesCriteres({})).toBe(false);

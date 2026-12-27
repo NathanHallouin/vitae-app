@@ -225,14 +225,19 @@ export function ligneDuPlat(apport: Apport): string {
   return `${enPortions(apport.portions)} · ${kcal(apport.totalKcal)} kcal · ${apport.totalProt} g de protéines`;
 }
 
-/** Ce que la carte du menu dit avant de proposer quoi que ce soit. */
+/**
+ * Ce que la carte du menu dit avant de proposer quoi que ce soit.
+ *
+ * Les espaces des guillemets et du point-virgule sont insécables : sur un téléphone étroit, le
+ * guillemet ouvrant finissait seul en bout de ligne.
+ */
 export function introMenu(cible: number): string {
-  return `Nos recettes, tirées chaque jour pour tomber près de vos ${kcal(cible)} kcal et de vos besoins en protéines, sans servir deux fois le même ingrédient dans la journée. « Choisir » met un plat à votre menu d’aujourd’hui ; « Changer » en propose un autre.`;
+  return `Nos recettes, tirées chaque jour pour tomber près de vos ${kcal(cible)} kcal et de vos besoins en protéines, sans servir deux fois le même ingrédient dans la journée. «\u00a0Choisir\u00a0» met un plat à votre menu d’aujourd’hui\u00a0; «\u00a0Changer\u00a0» en propose un autre.`;
 }
 
 /** Ce que les trois repas laissent de côté, et pourquoi il n'y a pas de recette pour cela. */
 export function phraseCollation(reste: number): string {
-  return `Ces trois repas couvrent environ 90 % de votre journée. Il reste ${kcal(reste)} kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.`;
+  return `Ces trois repas couvrent environ 90\u00a0% de votre journée. Il reste ${kcal(reste)} kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.`;
 }
 
 /**
@@ -256,3 +261,17 @@ export function gesteDuMenu(
       }
     : { etat: null, action: 'Mettre au menu', precision: `Mettre au menu de ${ce}` };
 }
+
+/**
+ * Garder une recette.
+ *
+ * « Garder » et non « favori » : le mot dit le geste, et ne demande pas de classer ce qu'on aime.
+ * Le bouton porte son nom complet pour qui ne voit que lui ; à l'œil il est court, et l'état se lit
+ * dans le mot — « Gardée » — autant que dans la couleur.
+ */
+export const TEXTES_FAVORIS = {
+  garder: 'Garder cette recette',
+  action: 'Garder',
+  gardee: 'Gardée',
+  filtre: 'Mes recettes',
+} as const;

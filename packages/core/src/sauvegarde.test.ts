@@ -45,6 +45,7 @@ describe('construireSauvegarde', () => {
     expect(Object.keys(objet).sort()).toEqual([
       'application',
       'exporteLe',
+      'favoris',
       'lu',
       'pesees',
       'profil',
@@ -74,6 +75,43 @@ describe('les notions lues', () => {
   test('ne suffisent pas à faire une sauvegarde restaurable', () => {
     const relu = lireSauvegarde(construireSauvegarde(null, [], '2026-08-15', ['les-seances']));
     expect(relu.ok).toBe(false);
+  });
+});
+
+describe('les recettes gardées', () => {
+  /** Un fichier écrit avant que les favoris n'existent : le champ n'y est pas. */
+  const SAUVEGARDE_SANS_FAVORIS = JSON.stringify({
+    v: 1,
+    exporteLe: '2026-08-15',
+    profil: PROFIL,
+    pesees: PESEES,
+    lu: ['les-seances'],
+  });
+
+  const lireOk = (texte: string) => {
+    const relu = lireSauvegarde(texte);
+    if (!relu.ok) throw new Error(relu.message);
+    return relu.sauvegarde;
+  };
+
+  test('une sauvegarde d’avant les favoris se relit, et une récente les rend', () => {
+    expect(lireOk(SAUVEGARDE_SANS_FAVORIS).favoris).toEqual([]);
+    expect(
+      lireOk(construireSauvegarde(PROFIL, [], '2026-12-27', [], [], ['chili'])).favoris,
+    ).toEqual(['chili']);
+  });
+
+  test('un champ abîmé ne fait pas refuser le fichier', () => {
+    const texte = JSON.stringify({ v: 1, profil: PROFIL, pesees: PESEES, favoris: 'chili' });
+    expect(lireOk(texte).favoris).toEqual([]);
+    const melange = JSON.stringify({ v: 1, profil: PROFIL, pesees: [], favoris: ['a', 3, 'a'] });
+    expect(lireOk(melange).favoris).toEqual(['a']);
+  });
+
+  test('ne suffisent pas à faire une sauvegarde restaurable', () => {
+    expect(lireSauvegarde(construireSauvegarde(null, [], '2026-12-27', [], [], ['chili'])).ok).toBe(
+      false,
+    );
   });
 });
 
@@ -172,6 +210,7 @@ describe('sauvegarderLeStockage', () => {
       ['vitae.v1.profile', JSON.stringify(PROFIL)],
       ['vitae.v1.suivi', JSON.stringify({ v: 1, pesees: PESEES })],
       ['vitae.v1.lu', '["les-seances"]'],
+      ['vitae.v1.favoris', '["chili"]'],
     ]);
     setProfileStore({
       getItem: (k) => data.get(k) ?? null,
@@ -181,7 +220,12 @@ describe('sauvegarderLeStockage', () => {
     const relu = lireSauvegarde(sauvegarderLeStockage('2026-08-15'));
     expect(relu.ok).toBe(true);
     if (!relu.ok) return;
-    expect(relu.sauvegarde).toEqual({ profil: PROFIL, pesees: PESEES, lu: ['les-seances'] });
+    expect(relu.sauvegarde).toEqual({
+      profil: PROFIL,
+      pesees: PESEES,
+      lu: ['les-seances'],
+      favoris: ['chili'],
+    });
   });
 });
 

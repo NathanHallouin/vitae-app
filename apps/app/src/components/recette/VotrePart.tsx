@@ -103,10 +103,11 @@ export default function VotrePart({
             return (
               <OptionButton
                 key={cle}
+                ajustee
                 selected={choisi}
                 onPress={() => onRepas(cle)}
                 onNavigate={naviguer}
-                className="rounded-full px-[14px] py-[6px]"
+                className="px-[14px] py-[6px]"
               >
                 <Text
                   className={cx(

@@ -460,6 +460,24 @@ export function saveLu(slugs: string[]): boolean {
 }
 
 /**
+ * Les recettes gardées, dans l'ordre où elles l'ont été.
+ *
+ * Une liste de slugs et rien d'autre, lue avec la tolérance des notions lues : ce qui n'est pas une
+ * chaîne tombe, un doublon aussi. Un slug qui ne correspond plus à aucune recette reste dans la
+ * liste sans gêner personne — c'est à l'affichage de ne montrer que ce qui existe, et la recette
+ * peut revenir.
+ */
+export const FAVORIS_KEY = 'vitae.v1.favoris';
+
+export function loadFavoris(): string[] {
+  return parseLu(lireCle(FAVORIS_KEY));
+}
+
+export function saveFavoris(slugs: string[]): boolean {
+  return ecrireCle(FAVORIS_KEY, JSON.stringify([...new Set(slugs)]));
+}
+
+/**
  * Le menu du jour : un plat choisi par repas, au plus.
  *
  * Il porte sa date, et c'est ce qui le distingue de tout le reste de ce fichier : relu un autre
@@ -517,7 +535,7 @@ export function saveMenu(choix: ChoixDuJour, aujourdhui: string = todayISO()): b
 }
 
 /** Les clés dont un changement, venu d'un autre onglet, doit se voir dans celui-ci. */
-const CLES_AFFICHEES: string[] = [PROFILE_KEY, SUIVI_KEY, LU_KEY, MENU_KEY];
+const CLES_AFFICHEES: string[] = [PROFILE_KEY, SUIVI_KEY, LU_KEY, MENU_KEY, FAVORIS_KEY];
 
 /** Vrai si un changement sur cette clé touche ce qu'affiche l'application ; `null` = tout vidé. */
 export function concerneLesDonnees(key: string | null): boolean {

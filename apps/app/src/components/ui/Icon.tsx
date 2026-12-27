@@ -186,6 +186,10 @@ const PATHS: Record<IconName, ReactNode> = {
       <Path d="M20.5 4v4.5H16" />
     </>
   ),
+  // Une recette gardée. Deux arcs et une pointe : la forme tient à 14 px, où elle sert de marque.
+  coeur: (
+    <Path d="M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10Z" />
+  ),
   // Écran d'accueil
   eclair: <Path d="M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8Z" />,
   silhouette: (

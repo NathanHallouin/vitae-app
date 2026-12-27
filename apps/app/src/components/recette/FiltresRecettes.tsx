@@ -1,4 +1,5 @@
 import { type Criteres, DUREES, MOMENTS, TRIS } from '@vitae/content';
+import { TEXTES_FAVORIS } from '@vitae/core/menu';
 import { compteurRecettes, EXCLUSIONS } from '@vitae/core/recipes';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -25,17 +26,26 @@ import { usePalette } from '@/theme/palette';
  *
  * Les exclusions d'ingrédients viennent de `@vitae/core/recipes`, les mêmes que sur l'écran « Ce
  * que je mange » : « Végétarien » y écarte le poisson, ici aussi.
+ *
+ * « Mes recettes » n'est pas rangée avec les autres pastilles. C'est une destination plus qu'un
+ * filtre — on vient chercher ce qu'on a gardé —, et la replier derrière « Filtrer » sur un
+ * téléphone l'aurait cachée à ceux qui en ont le plus besoin. Elle reste donc visible, et pour
+ * cette raison ne compte pas dans le nombre de filtres actifs : ce compte existe pour rappeler ce
+ * qui ne se voit pas. Elle n'apparaît que s'il y a quelque chose à montrer.
  */
 export default function FiltresRecettes({
   criteres,
   onChange,
   resultats,
   total,
+  gardees,
 }: {
   criteres: Criteres;
   onChange: (suivant: Criteres) => void;
   resultats: number;
   total: number;
+  /** combien de recettes sont gardées ; à zéro, « Mes recettes » n'est pas proposée */
+  gardees: number;
 }) {
   const palette = usePalette();
   const large = useLarge();
@@ -95,8 +105,19 @@ export default function FiltresRecettes({
         ) : null}
       </View>
 
+      {large && gardees > 0 ? (
+        <View className="flex-row">
+          <Pastille
+            icone
+            label={TEXTES_FAVORIS.filtre}
+            actif={Boolean(criteres.seulementFavoris)}
+            onPress={() => modifier({ seulementFavoris: !criteres.seulementFavoris })}
+          />
+        </View>
+      ) : null}
+
       {large ? null : (
-        <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: ouvert }}
@@ -122,7 +143,21 @@ export default function FiltresRecettes({
             />
           </Pressable>
 
-          <Text accessibilityLiveRegion="polite" className="font-sans text-small text-muted2">
+          {gardees > 0 ? (
+            <Pastille
+              icone
+              label={TEXTES_FAVORIS.filtre}
+              actif={Boolean(criteres.seulementFavoris)}
+              onPress={() => modifier({ seulementFavoris: !criteres.seulementFavoris })}
+            />
+          ) : null}
+
+          {/* `ml-auto` et non `justify-between` : avec « Mes recettes » la rangée a trois
+              éléments, et à 320 px le compte passe à la ligne — il reste alors à droite. */}
+          <Text
+            accessibilityLiveRegion="polite"
+            className="ml-auto font-sans text-small text-muted2"
+          >
             {compteurRecettes(resultats, total)}
           </Text>
         </View>
@@ -198,21 +233,28 @@ function Pastille({
   label,
   actif,
   onPress,
+  icone = false,
 }: {
   label: string;
   actif: boolean;
   onPress: () => void;
+  /** précède le libellé du cœur des recettes gardées */
+  icone?: boolean;
 }) {
+  const palette = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: actif }}
       onPress={onPress}
       className={cx(
-        'rounded-full border px-[14px] py-[6px]',
+        'flex-row items-center gap-[6px] rounded-full border px-[14px] py-[6px]',
         actif ? 'border-primary-ink bg-primary-tint' : 'border-line',
       )}
     >
+      {icone ? (
+        <Icon name="coeur" size={14} color={actif ? palette.primaryInk : palette.muted} />
+      ) : null}
       <Text
         className={cx('text-small font-sans-medium', actif ? 'text-primary-ink' : 'text-muted')}
       >

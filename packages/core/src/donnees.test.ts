@@ -10,6 +10,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { isWeightStale } from './date';
 import {
+  basculerFavori,
   choisirPlat,
   effacerDonnees,
   enregistrerPesee,
@@ -22,7 +23,9 @@ import {
 import {
   concerneLesDonnees,
   datePoids,
+  FAVORIS_KEY,
   lireSecours,
+  loadFavoris,
   loadLu,
   loadMenu,
   loadProfile,
@@ -30,6 +33,7 @@ import {
   MENU_KEY,
   type ProfileInput,
   parseMenu,
+  saveFavoris,
   saveLu,
   saveMenu,
   saveProfile,
@@ -239,23 +243,32 @@ describe('un profil que le stockage refuse', () => {
 describe('restaurer une sauvegarde', () => {
   const sauvegarde = () => {
     const profil = { ...PROFIL, v: 3, poids: '70', updatedAt: OCTOBRE.toISOString() };
-    return { profil, pesees: [{ date: '2026-09-01', poids: 70 }], lu: ['les-seances'] };
+    return {
+      profil,
+      pesees: [{ date: '2026-09-01', poids: 70 }],
+      lu: ['les-seances'],
+      favoris: ['chili'],
+    };
   };
 
   test('remplace tout, et garde l’âge du poids', () => {
+    saveFavoris(['dahl']);
     expect(restaurerDonnees(sauvegarde(), DECEMBRE)).toBe(true);
     const profil = loadProfile();
     expect(profil?.poids).toBe('70');
     expect(profil && isWeightStale(datePoids(profil), DECEMBRE)).toBe(true);
     expect(loadSuivi()).toHaveLength(1);
     expect(loadLu()).toEqual(['les-seances']);
+    // Remplacés, et non ajoutés : restaurer rend l'état du fichier, pas un mélange des deux.
+    expect(loadFavoris()).toEqual(['chili']);
   });
 
-  for (const cle of ['vitae.v1.profile', CLE_SUIVI, 'vitae.v1.lu']) {
+  for (const cle of ['vitae.v1.profile', CLE_SUIVI, 'vitae.v1.lu', FAVORIS_KEY]) {
     test(`un refus sur ${cle} se signale et laisse les données d’avant intactes`, () => {
       saveProfile(PROFIL, DECEMBRE);
       saveSuivi([{ date: '2026-12-01', poids: 64 }]);
       saveLu(['pourquoi-une-fourchette']);
+      saveFavoris(['dahl']);
       const avant = new Map(contenu);
       // Seul le contenu restauré est refusé : remettre l'ancien, plus petit, doit passer.
       let refus = 1;
@@ -354,6 +367,20 @@ describe('le menu du jour', () => {
     expect(libererPlat('soir', JOUR)).toEqual({ ecrit: false, choix: {} });
   });
 
+  test('deux choix que le stockage refuse se cumulent pour la session', () => {
+    // Sans cela, relire un stockage resté vide ferait oublier le déjeuner au moment de choisir le
+    // dîner : la session n'aurait jamais plus d'un plat.
+    refusees = (k) => k === MENU_KEY;
+    const midi = choisirPlat('midi', 'chili', JOUR);
+    expect(midi).toEqual({ ecrit: false, choix: { midi: 'chili' } });
+    const soir = choisirPlat('soir', 'dahl', JOUR, midi.choix);
+    expect(soir).toEqual({ ecrit: false, choix: { midi: 'chili', soir: 'dahl' } });
+    expect(libererPlat('midi', JOUR, soir.choix)).toEqual({
+      ecrit: false,
+      choix: { soir: 'dahl' },
+    });
+  });
+
   test('« tout effacer » efface le menu', () => {
     choisirPlat('midi', 'chili', JOUR);
     expect(effacerDonnees()).toBe(true);
@@ -363,5 +390,50 @@ describe('le menu du jour', () => {
 
   test('un menu choisi dans un autre onglet concerne celui-ci', () => {
     expect(concerneLesDonnees(MENU_KEY)).toBe(true);
+  });
+});
+
+describe('les recettes gardées', () => {
+  test('garder puis oublier, du même geste', () => {
+    expect(basculerFavori('chili')).toEqual({ ecrit: true, favoris: ['chili'] });
+    expect(basculerFavori('dahl').favoris).toEqual(['chili', 'dahl']);
+    expect(basculerFavori('chili').favoris).toEqual(['dahl']);
+    expect(loadFavoris()).toEqual(['dahl']);
+  });
+
+  test('garder relit avant d’écrire : un autre onglet a pu en garder une', () => {
+    basculerFavori('chili');
+    saveFavoris([...loadFavoris(), 'dahl']);
+    expect(basculerFavori('curry').favoris).toEqual(['chili', 'dahl', 'curry']);
+  });
+
+  test('stockage refusé : le favori vaut pour la session', () => {
+    refusees = (k) => k === FAVORIS_KEY;
+    const premier = basculerFavori('chili');
+    expect(premier).toEqual({ ecrit: false, favoris: ['chili'] });
+    // La session prime sur un stockage resté vide, sans quoi le second favori effacerait le premier.
+    const second = basculerFavori('dahl', premier.favoris);
+    expect(second).toEqual({ ecrit: false, favoris: ['chili', 'dahl'] });
+    expect(basculerFavori('chili', second.favoris).favoris).toEqual(['dahl']);
+    expect(loadFavoris()).toEqual([]);
+  });
+
+  test('ce qui ne se lit pas vaut aucune recette gardée', () => {
+    contenu.set(FAVORIS_KEY, '{cassé');
+    expect(loadFavoris()).toEqual([]);
+    contenu.set(FAVORIS_KEY, JSON.stringify({ chili: true }));
+    expect(loadFavoris()).toEqual([]);
+    contenu.set(FAVORIS_KEY, JSON.stringify(['chili', 3, 'chili', null, 'dahl']));
+    expect(loadFavoris()).toEqual(['chili', 'dahl']);
+  });
+
+  test('« tout effacer » efface les favoris', () => {
+    basculerFavori('chili');
+    expect(effacerDonnees()).toBe(true);
+    expect(contenu.has(FAVORIS_KEY)).toBe(false);
+  });
+
+  test('une recette gardée dans un autre onglet concerne celui-ci', () => {
+    expect(concerneLesDonnees(FAVORIS_KEY)).toBe(true);
   });
 });

@@ -525,3 +525,71 @@ describe('lecture du rythme et de la dépense', () => {
     });
   });
 });
+
+describe('recettes gardées', () => {
+  const m = metricsFor(PROFILS[2], 1, 2, 'maintien');
+  const JOURS = ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'];
+
+  test('à garde-fous égaux, un favori est proposé avant les autres', () => {
+    for (const jour of JOURS) {
+      const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, { jour, favoris: ['dahl'] });
+      expect(repas[1].recipes[0].slug).toBe('dahl');
+    }
+  });
+
+  test('sans favori, ou avec un favori inconnu, le tirage est celui d’avant', () => {
+    const sans = slugsDe(buildRecipeSuggestions(m, 'maintien', ESSAI));
+    expect(slugsDe(buildRecipeSuggestions(m, 'maintien', ESSAI, { favoris: [] }))).toEqual(sans);
+    expect(
+      slugsDe(buildRecipeSuggestions(m, 'maintien', ESSAI, { favoris: ['disparue'] })),
+    ).toEqual(sans);
+  });
+
+  test('en déficit, un favori sous le plancher de densité n’est pas proposé', () => {
+    const seche = metricsFor(PROFILS[2], 1, 2, 'seche');
+    for (let saut = 0; saut < 12; saut++) {
+      const repas = buildRecipeSuggestions(seche, 'seche', ESSAI, {
+        favoris: ['dahl'],
+        offsets: { 'midi-0': saut, 'midi-1': saut, 'soir-0': saut, 'soir-1': saut },
+      });
+      expect(slugsDe(repas)).not.toContain('dahl');
+    }
+  });
+
+  test('un favori écarté par un filtre n’est pas proposé', () => {
+    for (let saut = 0; saut < 12; saut++) {
+      const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, {
+        favoris: ['saumon'],
+        excluded: ['poisson'],
+        offsets: { 'midi-0': saut, 'midi-1': saut, 'soir-0': saut, 'soir-1': saut },
+      });
+      expect(slugsDe(repas)).not.toContain('saumon');
+    }
+  });
+
+  test('deux favoris de même base ne sortent pas dans le même repas', () => {
+    // Curry et dinde reposent tous deux sur la volaille : l'un sort, l'autre attend son tour.
+    for (const jour of JOURS) {
+      const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, {
+        jour,
+        favoris: ['curry', 'dinde'],
+      });
+      expect(['curry', 'dinde']).toContain(repas[1].recipes[0].slug);
+      for (const r of repas) {
+        const bases = r.recipes.map((x) => x.base);
+        expect(new Set(bases).size).toBe(bases.length);
+      }
+      // Tant que d'autres ingrédients restent, la volaille n'est servie qu'une fois dans la journée.
+      const volailles = [...repas[1].recipes, ...repas[2].recipes].filter(
+        (x) => x.base === 'volaille',
+      );
+      expect(volailles).toHaveLength(1);
+    }
+  });
+
+  test('un favori du matin ne déborde pas sur les plats', () => {
+    const repas = buildRecipeSuggestions(m, 'maintien', ESSAI, { favoris: ['porridge'] });
+    expect(repas[0].recipes[0].slug).toBe('porridge');
+    expect(slugsDe(repas.slice(1))).not.toContain('porridge');
+  });
+});

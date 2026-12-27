@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Seo from '@/components/layout/Seo';
 import type { SeoProps } from '@/components/layout/SeoProps';
+import BoutonGarder from '@/components/recette/BoutonGarder';
 import RecetteAtelier, { GarderEcranAllume } from '@/components/recette/RecetteAtelier';
 import VisuelRecette from '@/components/recette/VisuelRecette';
 import VotrePart from '@/components/recette/VotrePart';
@@ -176,9 +177,11 @@ export default function RecettePage() {
             <Titre niveau={1} className="mb-3 font-display text-h1 leading-[44px] text-ink">
               {recette.titre}
             </Titre>
-            <Text className="font-sans mb-6 text-body leading-[26px] text-muted">
+            <Text className="font-sans mb-5 text-body leading-[26px] text-muted">
               {recette.description}
             </Text>
+
+            <BoutonGarder slug={recette.slug} className="mb-6" />
 
             <View className="mb-5 gap-2">
               {reperes.map((item) => (

@@ -25,6 +25,7 @@ import {
   phrasesPart,
   portionsDeDepart,
   repasPossibles,
+  TEXTES_FAVORIS,
   TEXTES_MENU,
   TEXTES_PART,
   type TotalMenu,
@@ -277,8 +278,9 @@ describe('les textes de la carte du menu', () => {
   test('l’introduction dit le repère et les deux gestes', () => {
     const intro = introMenu(2100);
     expect(intro).toContain(`${kcal(2100)} kcal`);
-    expect(intro).toContain('« Choisir »');
-    expect(intro).toContain('« Changer »');
+    // Espaces insécables : à 320 px, le guillemet ouvrant restait seul en bout de ligne.
+    expect(intro).toContain('«\u00a0Choisir\u00a0»');
+    expect(intro).toContain('«\u00a0Changer\u00a0»');
   });
 
   test('un plat se résume en une ligne : sa part, et ce qu’elle apporte', () => {
@@ -290,7 +292,17 @@ describe('les textes de la carte du menu', () => {
 
   test('la collation : ce que les trois repas laissent', () => {
     expect(phraseCollation(210)).toBe(
-      'Ces trois repas couvrent environ 90 % de votre journée. Il reste 210 kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.',
+      'Ces trois repas couvrent environ 90\u00a0% de votre journée. Il reste 210 kcal pour une collation : un fruit, un yaourt, une poignée d’amandes. Rien à calculer.',
     );
+  });
+});
+
+describe('garder une recette', () => {
+  test('le bouton est court, son nom complet, et l’état se lit sans la couleur', () => {
+    expect(TEXTES_FAVORIS.garder).toBe('Garder cette recette');
+    expect(TEXTES_FAVORIS.action).toBe('Garder');
+    expect(TEXTES_FAVORIS.gardee).toBe('Gardée');
+    expect(TEXTES_FAVORIS.filtre).toBe('Mes recettes');
+    expect(TEXTES_FAVORIS.action).not.toBe(TEXTES_FAVORIS.gardee);
   });
 });

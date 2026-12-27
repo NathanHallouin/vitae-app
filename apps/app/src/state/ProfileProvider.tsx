@@ -16,6 +16,7 @@ import { type CleCible, computeMetrics, type Metrics } from '@vitae/core/calc';
 import type { GoalKey } from '@vitae/core/constants';
 import { ageFrom, isWeightStale, todayISO } from '@vitae/core/date';
 import {
+  basculerFavori as basculer,
   choisirPlat as choisir,
   type EcritureMenu,
   type EcriturePesees,
@@ -34,6 +35,7 @@ import type { StaleWeight } from '@vitae/core/state';
 import {
   type ChoixDuJour,
   datePoids,
+  loadFavoris,
   loadLu,
   loadMenu,
   loadProfile,
@@ -78,6 +80,16 @@ interface Donnees {
    * qu'il faut repartir d'un menu vide (voir `verifierLeJour`).
    */
   menu: { jour: string; choix: ChoixDuJour };
+  /** les slugs des recettes gardées */
+  favoris: string[];
+  /**
+   * Ce que le stockage a refusé d'écrire, et qui ne vaut donc que pour la session.
+   *
+   * Même rôle que `nonEnregistre` pour le profil : tant qu'un de ces drapeaux est levé, l'état de
+   * l'écran prime sur le stockage — on le passe aux écritures suivantes, et une relecture ne
+   * l'efface pas. Sans cela, le second plat choisi en navigation privée effacerait le premier.
+   */
+  session: { menu: boolean; favoris: boolean };
 }
 
 /**
@@ -93,6 +105,8 @@ function vide(): Donnees {
     pesees: [],
     lu: [],
     menu: { jour: todayISO(), choix: {} },
+    favoris: [],
+    session: { menu: false, favoris: false },
   };
 }
 
@@ -105,6 +119,8 @@ function lire(): Donnees {
     pesees: loadSuivi(),
     lu: loadLu(),
     menu: { jour, choix: loadMenu(jour) },
+    favoris: loadFavoris(),
+    session: { menu: false, favoris: false },
   };
 }
 
@@ -149,6 +165,10 @@ interface ProfileValue {
   libererPlat: (repas: CleRepas) => void;
   /** à appeler quand un écran qui montre le menu revient au premier plan ; sans effet le même jour */
   verifierLeJour: () => void;
+  /** les slugs des recettes gardées, dans l'ordre où elles l'ont été */
+  favoris: string[];
+  /** garde une recette, ou l'oublie si elle l'était */
+  basculerFavori: (slug: string) => void;
   /** rend `false` si l'écriture n'a pas abouti — stockage plein, navigation privée verrouillée */
   ajouterPesee: (pesee: Pesee) => boolean;
   supprimerPesee: (date: string) => void;
@@ -166,9 +186,8 @@ export function useProfile(): ProfileValue {
 }
 
 export default function ProfileProvider({ children }: { children: ReactNode }) {
-  const [{ profile, nonEnregistre, pesees, lu, menu }, setDonnees] = useState<Donnees>(() =>
-    LECTURE_IMMEDIATE ? lire() : vide(),
-  );
+  const [{ profile, nonEnregistre, pesees, lu, menu, favoris, session }, setDonnees] =
+    useState<Donnees>(() => (LECTURE_IMMEDIATE ? lire() : vide()));
   const [targetKey, setTargetKey] = useState<CleCible | null>(null);
   const [coursRepousse, setCoursRepousse] = useState(false);
 
@@ -176,9 +195,12 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
     // Sur le web seulement : rattrape la lecture qui ne pouvait pas avoir lieu au premier rendu.
     if (LECTURE_IMMEDIATE) return;
     const donnees = lire();
-    // Les pesées et le cours comptent même sans profil : on peut avoir tout effacé et gardé sa
-    // courbe, ou lire les seize notions sans jamais remplir le formulaire.
-    if (donnees.profile || donnees.pesees.length || donnees.lu.length) setDonnees(donnees);
+    // Les pesées, le cours et les recettes gardées comptent même sans profil : on peut avoir tout
+    // effacé et gardé sa courbe, lire les seize notions ou garder dix recettes sans jamais remplir
+    // le formulaire. Le menu, lui, ne s'affiche qu'avec un profil.
+    if (donnees.profile || donnees.pesees.length || donnees.lu.length || donnees.favoris.length) {
+      setDonnees(donnees);
+    }
   }, []);
 
   /**
@@ -193,7 +215,13 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
   const verifierLeJour = useCallback(() => {
     setDonnees((avant) => {
       const jour = todayISO();
-      return avant.menu.jour === jour ? avant : { ...avant, menu: { jour, choix: loadMenu(jour) } };
+      if (avant.menu.jour === jour) return avant;
+      // Un menu de session ne passe pas minuit non plus : il était celui d'hier.
+      return {
+        ...avant,
+        menu: { jour, choix: loadMenu(jour) },
+        session: { ...avant.session, menu: false },
+      };
     });
   }, []);
 
@@ -213,10 +241,19 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       surChangementExterne(() =>
         setDonnees((avant) => {
           const donnees = lire();
-          // Un profil que le stockage a refusé n'y est pas : le relire l'effacerait de l'écran.
-          return avant.nonEnregistre
-            ? { ...donnees, profile: avant.profile, nonEnregistre: true }
-            : donnees;
+          // Ce que le stockage a refusé n'y est pas : le relire l'effacerait de l'écran.
+          return {
+            ...donnees,
+            ...(avant.nonEnregistre ? { profile: avant.profile, nonEnregistre: true } : {}),
+            ...(avant.session.menu && avant.menu.jour === donnees.menu.jour
+              ? { menu: avant.menu }
+              : {}),
+            ...(avant.session.favoris ? { favoris: avant.favoris } : {}),
+            session: {
+              menu: avant.session.menu && avant.menu.jour === donnees.menu.jour,
+              favoris: avant.session.favoris,
+            },
+          };
         }),
       ),
     [],
@@ -280,18 +317,51 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
   );
 
   /** Affiche le menu réellement enregistré — ou celui de la session, si le stockage a refusé. */
-  const afficherMenu = useCallback(({ choix }: EcritureMenu) => {
-    setDonnees((avant) => ({ ...avant, menu: { jour: todayISO(), choix } }));
+  const afficherMenu = useCallback(({ ecrit, choix }: EcritureMenu, jour: string) => {
+    setDonnees((avant) => ({
+      ...avant,
+      menu: { jour, choix },
+      session: { ...avant.session, menu: !ecrit },
+    }));
   }, []);
 
+  /**
+   * Le menu de session à passer à une écriture, s'il y en a un et s'il est bien d'aujourd'hui.
+   *
+   * La date est celle de l'écriture, pas celle de l'état : une fiche restée ouverte par-dessus
+   * minuit écrit dans le menu du nouveau jour, sans hériter de celui de la veille.
+   */
+  const menuDeSession = useCallback(
+    (jour: string) => (session.menu && menu.jour === jour ? menu.choix : null),
+    [session.menu, menu],
+  );
+
   const choisirPlat = useCallback(
-    (repas: CleRepas, slug: string) => afficherMenu(choisir(repas, slug)),
-    [afficherMenu],
+    (repas: CleRepas, slug: string) => {
+      const jour = todayISO();
+      afficherMenu(choisir(repas, slug, jour, menuDeSession(jour)), jour);
+    },
+    [afficherMenu, menuDeSession],
   );
 
   const libererPlat = useCallback(
-    (repas: CleRepas) => afficherMenu(liberer(repas)),
-    [afficherMenu],
+    (repas: CleRepas) => {
+      const jour = todayISO();
+      afficherMenu(liberer(repas, jour, menuDeSession(jour)), jour);
+    },
+    [afficherMenu, menuDeSession],
+  );
+
+  const basculerFavori = useCallback(
+    (slug: string) => {
+      const { ecrit, favoris: gardees } = basculer(slug, session.favoris ? favoris : null);
+      setDonnees((avant) => ({
+        ...avant,
+        favoris: gardees,
+        session: { ...avant.session, favoris: !ecrit },
+      }));
+    },
+    [favoris, session.favoris],
   );
 
   /**
@@ -388,6 +458,8 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       choisirPlat,
       libererPlat,
       verifierLeJour,
+      favoris,
+      basculerFavori,
       ajouterPesee,
       supprimerPesee,
       restaurer,
@@ -413,6 +485,8 @@ export default function ProfileProvider({ children }: { children: ReactNode }) {
       choisirPlat,
       libererPlat,
       verifierLeJour,
+      favoris,
+      basculerFavori,
       ajouterPesee,
       supprimerPesee,
       restaurer,

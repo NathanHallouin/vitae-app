@@ -17,8 +17,10 @@ import {
   datePoids,
   ecrireCle,
   effacerCle,
+  FAVORIS_KEY,
   LU_KEY,
   lireCle,
+  loadFavoris,
   loadMenu,
   loadProfile,
   loadSuivi,
@@ -29,6 +31,7 @@ import {
   SECOURS_KEY,
   type StoredProfile,
   SUIVI_KEY,
+  saveFavoris,
   saveLu,
   saveMenu,
   saveProfile,
@@ -130,21 +133,31 @@ export function supprimerPesee(date: string): EcriturePesees {
 /**
  * Remplace les données par celles d'une sauvegarde : tout, ou rien.
  *
- * Trois clés s'écrivent l'une après l'autre, et le quota peut céder entre deux. S'arrêter là
+ * Quatre clés s'écrivent l'une après l'autre, et le quota peut céder entre deux. S'arrêter là
  * laisserait le profil du fichier sur les pesées d'avant ; l'état d'origine est donc remis, et
  * l'appelant sait qu'il ne doit pas annoncer une réussite.
  *
  * Le poids garde l'âge qu'il avait dans le fichier : restaurer n'est pas se peser.
+ *
+ * Les recettes gardées sont remplacées comme le reste, y compris par la liste vide d'un fichier
+ * écrit avant qu'elles n'existent : restaurer rend l'état du fichier, pas un mélange des deux. Le
+ * menu du jour et la liste de courses n'y sont pas — ils ne valent que quelques jours, et un
+ * fichier rangé depuis trois mois n'a rien à en dire.
  */
 export function restaurerDonnees(
-  sauvegarde: { profil: StoredProfile | null; pesees: Pesee[]; lu: string[] },
+  sauvegarde: { profil: StoredProfile | null; pesees: Pesee[]; lu: string[]; favoris: string[] },
   now: Date = new Date(),
 ): boolean {
-  const avant = [PROFILE_KEY, SUIVI_KEY, LU_KEY].map((cle) => [cle, lireCle(cle)] as const);
+  const avant = [PROFILE_KEY, SUIVI_KEY, LU_KEY, FAVORIS_KEY].map(
+    (cle) => [cle, lireCle(cle)] as const,
+  );
 
-  const { profil, pesees, lu } = sauvegarde;
+  const { profil, pesees, lu, favoris } = sauvegarde;
   const reussi =
-    (profil === null || ecrireProfilRestaure(profil, now)) && saveSuivi(pesees) && saveLu(lu);
+    (profil === null || ecrireProfilRestaure(profil, now)) &&
+    saveSuivi(pesees) &&
+    saveLu(lu) &&
+    saveFavoris(favoris);
 
   if (!reussi) {
     for (const [cle, valeur] of avant) {
@@ -185,28 +198,58 @@ function ecrireMenu(choix: ChoixDuJour, aujourdhui: string): EcritureMenu {
  * Le menu est relu avant d'être modifié — un autre onglet a pu choisir le dîner pendant qu'on
  * regardait le déjeuner —, et relu **pour aujourd'hui** : les repas d'un menu d'hier ne s'héritent
  * pas, ils sont écrasés par la première écriture du jour.
+ *
+ * `session` est le menu d'aujourd'hui que le stockage a refusé, s'il y en a un : il prime, comme
+ * le profil de session dans `modifierProfil`. Relire un stockage resté vide ferait oublier le
+ * déjeuner au moment de choisir le dîner.
  */
 export function choisirPlat(
   repas: CleRepas,
   slug: string,
   aujourdhui: string = todayISO(),
+  session: ChoixDuJour | null = null,
 ): EcritureMenu {
-  return ecrireMenu({ ...loadMenu(aujourdhui), [repas]: slug }, aujourdhui);
+  return ecrireMenu({ ...(session ?? loadMenu(aujourdhui)), [repas]: slug }, aujourdhui);
 }
 
 /** Libère un repas : ses propositions reviennent. */
-export function libererPlat(repas: CleRepas, aujourdhui: string = todayISO()): EcritureMenu {
-  const { [repas]: _libere, ...reste } = loadMenu(aujourdhui);
+export function libererPlat(
+  repas: CleRepas,
+  aujourdhui: string = todayISO(),
+  session: ChoixDuJour | null = null,
+): EcritureMenu {
+  const { [repas]: _libere, ...reste } = session ?? loadMenu(aujourdhui);
   return ecrireMenu(reste, aujourdhui);
 }
 
+export interface EcritureFavoris {
+  /** faux : la liste ne vaut que pour la session en cours */
+  ecrit: boolean;
+  favoris: string[];
+}
+
 /**
- * « Tout effacer » : le profil, les pesées, les copies de secours, et le menu du jour.
+ * Garde une recette, ou l'oublie si elle l'était : un seul geste dans les deux sens.
+ *
+ * Même contrat que le menu : la liste est relue avant d'être modifiée, `session` prime quand le
+ * stockage a refusé la précédente, et un refus rend la liste voulue plutôt que celle d'avant —
+ * le cœur que l'on vient de toucher doit se remplir, même s'il ne survivra pas à la session.
+ */
+export function basculerFavori(slug: string, session: string[] | null = null): EcritureFavoris {
+  const avant = session ?? loadFavoris();
+  const favoris = avant.includes(slug) ? avant.filter((s) => s !== slug) : [...avant, slug];
+  const ecrit = saveFavoris(favoris);
+  return { ecrit, favoris: ecrit ? loadFavoris() : favoris };
+}
+
+/**
+ * « Tout effacer » : le profil, les pesées, les copies de secours, le menu du jour et les recettes
+ * gardées.
  *
  * Les clés sont retirées et non vidées par `saveSuivi([])`, qui mettrait de côté un historique
  * illisible — soit une donnée de santé conservée par le bouton qui promet de l'effacer. Le cours,
- * lui, reste : c'est une lecture, pas une donnée personnelle. Le menu part : ce qu'on a choisi de
- * manger dit un régime.
+ * lui, reste : c'est une lecture, pas une donnée personnelle. Le menu et les recettes gardées
+ * partent : ce qu'on choisit de manger dit un régime.
  */
 export function effacerDonnees(): boolean {
   return [
@@ -214,5 +257,6 @@ export function effacerDonnees(): boolean {
     effacerCle(SUIVI_KEY),
     effacerCle(SECOURS_KEY),
     effacerCle(MENU_KEY),
+    effacerCle(FAVORIS_KEY),
   ].every(Boolean);
 }

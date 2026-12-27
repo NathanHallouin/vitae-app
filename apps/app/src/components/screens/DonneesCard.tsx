@@ -32,7 +32,7 @@ import { usePalette } from '@/theme/palette';
  * choisi. Remplacer est brutal mais lisible, et le nombre de pesées est annoncé avant.
  */
 export default function DonneesCard() {
-  const { profile, suivi, lu, restaurer } = useProfile();
+  const { profile, suivi, lu, favoris, restaurer } = useProfile();
   const palette = usePalette();
   const [colle, setColle] = useState('');
   const [collageOuvert, setCollageOuvert] = useState(false);
@@ -44,7 +44,14 @@ export default function DonneesCard() {
   const enregistrer = async () => {
     const aujourdhui = todayISO();
     // Les copies de secours partent avec le reste : c'est leur seule porte de sortie.
-    const contenu = construireSauvegarde(profile, suivi.historique, aujourdhui, lu, lireSecours());
+    const contenu = construireSauvegarde(
+      profile,
+      suivi.historique,
+      aujourdhui,
+      lu,
+      lireSecours(),
+      favoris,
+    );
     try {
       const fait = await exporter(contenu, nomDeFichier(aujourdhui));
       setMessage(fait ? { texte: 'Vos données sont sorties.', ok: true } : null);
