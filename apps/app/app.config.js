@@ -24,7 +24,7 @@
  * commencé. `@ts-check` et le type ci-dessous gardent la même vérification, sans cette dépendance.
  */
 
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 
 /**
  * Le numéro de build d'Android, déduit de la version : 1.2.3 donne 10203.
